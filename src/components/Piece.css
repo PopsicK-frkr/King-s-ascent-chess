@@ -1,0 +1,97 @@
+.piece {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+}
+
+.symbol {
+  font-size: 5rem;
+  line-height: 1;
+}
+
+.piece.white .symbol {
+  color: #f0f0f0;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.piece.black .symbol {
+  color: #2c2c2c;
+  text-shadow: 1px 1px 2px rgba(255, 255, 255, 0.3);
+}
+
+.level-badge {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #8b4513;
+  color: white;
+  border: 2px solid #fff;
+}
+
+.piece.level-1 .level-badge {
+  background: #808080;
+}
+
+.piece.level-2 .level-badge {
+  background: #4169e1;
+}
+
+.piece.level-3 .level-badge {
+  background: #ffd700;
+  color: #000;
+}
+
+.captures {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #ff6b6b;
+  background: rgba(0, 0, 0, 0.8);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Grido di Guerra - Glow sul bordo */
+.piece.war-cry-active .symbol {
+  text-shadow: 
+    0 0 2px rgba(255, 0, 0, 0.9),
+    0 0 4px rgba(255, 0, 0, 0.7),
+    0 0 6px rgba(255, 0, 0, 0.5);
+  animation: war-cry-glow 2s ease-in-out infinite;
+}
+
+@keyframes war-cry-glow {
+  0%, 100% {
+    text-shadow: 
+      0 0 2px rgba(255, 0, 0, 0.9),
+      0 0 4px rgba(255, 0, 0, 0.7),
+      0 0 6px rgba(255, 0, 0, 0.5);
+  }
+  50% {
+    text-shadow: 
+      0 0 3px rgba(255, 0, 0, 1),
+      0 0 6px rgba(255, 0, 0, 0.8),
+      0 0 9px rgba(255, 0, 0, 0.6);
+  }
+}
+
+

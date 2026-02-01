@@ -1,0 +1,112 @@
+.square {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+}
+
+.square.light {
+  background-color: #f0d9b5;
+}
+
+.square.dark {
+  background-color: #b58863;
+}
+
+.square.selected {
+  background-color: #7b61ff !important;
+  box-shadow: inset 0 0 0 3px #5a3fd6;
+}
+
+.square.valid-move {
+  position: relative;
+}
+
+.square.valid-move::before {
+  content: '';
+  position: absolute;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background-color: rgba(0, 255, 0, 0.5);
+  pointer-events: none;
+}
+
+.square.valid-move:has(.piece)::before {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background-color: rgba(255, 0, 0, 0.3);
+  border: 3px solid rgba(255, 0, 0, 0.5);
+}
+
+.square.throne {
+  position: relative;
+  box-shadow: inset 0 0 0 4px #ffd700;
+}
+
+.square.throne-top-left {
+  border-top-left-radius: 8px;
+}
+
+.square.throne-top-right {
+  border-top-right-radius: 8px;
+}
+
+.square.throne-bottom-left {
+  border-bottom-left-radius: 8px;
+}
+
+.square.throne-bottom-right {
+  border-bottom-right-radius: 8px;
+}
+
+.move-indicator {
+  width: 25%;
+  height: 25%;
+  border-radius: 50%;
+  background-color: rgba(0, 150, 0, 0.6);
+}
+
+/* Stili per la scia dell'ultima mossa */
+.square.last-move-from {
+  box-shadow: inset 0 0 0 5px rgba(255, 165, 0, 0.8) !important;
+  background-color: rgba(255, 165, 0, 0.3) !important;
+}
+
+.square.last-move-to {
+  box-shadow: inset 0 0 0 5px rgba(0, 255, 0, 0.8) !important;
+  background-color: rgba(0, 255, 0, 0.3) !important;
+}
+
+.last-move-indicator {
+  position: absolute;
+  font-size: 1.5rem;
+  pointer-events: none;
+  z-index: 5;
+  animation: pulse-arrow 1.5s infinite;
+}
+
+.last-move-indicator.from {
+  top: 5px;
+  left: 5px;
+}
+
+.last-move-indicator.to {
+  bottom: 5px;
+  right: 5px;
+}
+
+@keyframes pulse-arrow {
+  0%, 100% { 
+    transform: scale(1); 
+    opacity: 1;
+  }
+  50% { 
+    transform: scale(1.2); 
+    opacity: 0.7;
+  }
+}
