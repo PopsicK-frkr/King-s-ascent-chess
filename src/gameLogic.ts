@@ -1,6 +1,8 @@
 import type { Piece, PieceColor, Position, Square, Game } from './constants';
 import { BOARD_SIZE, THRONE_SQUARES } from './constants';
 
+export { BOARD_SIZE };
+
 export function isValidPosition(pos: Position): boolean {
   return pos.row >= 0 && pos.row < BOARD_SIZE && pos.col >= 0 && pos.col < BOARD_SIZE;
 }
@@ -464,5 +466,8 @@ export function initializeGame(): Game {
     isBoardFlipped: false,
     isThinking: false,
     lastMove: null,
+    difficulty: 'insecure' as const,
+    language: 'en' as const,
+    aiCommentary: '',
   };
 }

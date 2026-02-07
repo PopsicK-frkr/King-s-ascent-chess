@@ -27,6 +27,8 @@ export interface Square {
 export type GameState = 'playing' | 'white-wins' | 'black-wins' | 'draw';
 export type GameMode = 'pvp' | 'pve' | 'eve';
 export type PlayerRole = 'white' | 'black' | 'spectator';
+export type Difficulty = 'insecure' | 'buddy' | 'optimus' | 'knowitall';
+export type Language = 'en' | 'it';
 
 export interface Game {
   board: Square[][];
@@ -44,6 +46,9 @@ export interface Game {
   isBoardFlipped: boolean;
   isThinking: boolean;
   lastMove: { from: Position; to: Position } | null;
+  difficulty: Difficulty;
+  language: Language;
+  aiCommentary: string;
 }
 
 export interface Move {
