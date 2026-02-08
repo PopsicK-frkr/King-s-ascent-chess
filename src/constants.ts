@@ -2,11 +2,17 @@ export const BOARD_SIZE = 8;
 
 export type PieceType = 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king';
 export type PieceColor = 'white' | 'black';
-export type Level = 1 | 2 | 3;
+export type Level = 1 | 2;
 
 export interface Position {
   row: number;
   col: number;
+  isL2Ability?: boolean;
+  l2AbilityType?: 'rook-diagonal' | 'knight-orthogonal' | 'king-double' | 'war-cry';
+  isPawnL2Move?: boolean;
+  isWarCrySwap?: boolean;
+  fromPieceId?: string;
+  toPieceId?: string;
 }
 
 export interface Piece {
@@ -17,6 +23,10 @@ export interface Piece {
   position: Position;
   hasMoved: boolean;
   captures: number;
+  kingL2AbilityUsed?: boolean;
+  throneControlTurns?: number;
+  hasSwappedThisTurn?: boolean;  // Traccia se ha fatto uno swap War Cry in questo turno
+  hasMovedThisTurn?: boolean;     // Traccia se ha fatto un movimento in questo turno
 }
 
 export interface Square {
@@ -38,9 +48,13 @@ export interface Game {
   gameState: GameState;
   moveHistory: Move[];
   warCryUsed: { white: boolean; black: boolean };
-  warCryActive: { white: boolean; black: boolean };
-  throneControl: { white: boolean; black: boolean };
-  throneTurns: { white: number; black: number };
+  warCryActive: boolean;         // true durante il turno War Cry
+  warCryTurn?: PieceColor;       // colore che ha attivato War Cry in questo turno
+  swappedPieceId?: string;       // ID del pezzo che ha fatto swap War Cry (solo lui può muovere)
+  throneControlledSquares: { white: number; black: number };
+  throneConsecutiveTurns: { white: number; black: number };
+  throneCounters: { white: number; black: number };
+  pieceThroneTurns: Record<string, number>;
   mode: GameMode;
   playerRole: PlayerRole;
   isBoardFlipped: boolean;

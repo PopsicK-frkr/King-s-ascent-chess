@@ -1,7 +1,7 @@
 import type { Game, Position, Difficulty, Language } from './constants';
 import { aiEngine } from './aiEngine';
 import { getPhraseForMove, shouldUseWarCry } from './aiPhrases';
-import { useWarCry as applyWarCry } from './gameLogic';
+import { activateWarCry as applyWarCry } from './gameLogic';
 
 export interface AIMove {
   from: Position;
@@ -146,6 +146,6 @@ export function getAICommentary(
 /**
  * Apply War Cry effect
  */
-export function useWarCry(game: Game): Game {
+export function activateWarCry(game: Game): Game {
   return applyWarCry(game);
 }

@@ -1539,6 +1539,209 @@
   right: 20px;
 }
 
+/* ============================================
+   CLEAN TEXT BUTTONS - Professional & Stable
+   ============================================ */
+
+/* Base text button style */
+.btn-text-base {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 1px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 215, 0, 0.4);
+  background: rgba(26, 26, 46, 0.8);
+  color: #ffd700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(5px);
+  text-transform: uppercase;
+}
+
+.btn-text-base:hover {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: #ffd700;
+  color: #fff;
+}
+
+.btn-text-base:active {
+  transform: scale(0.98);
+}
+
+/* Simple close button for modals - top right corner */
+.btn-close-simple {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 1.5px;
+  padding: 8px 18px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  background: rgba(0, 0, 0, 0.4);
+  color: rgba(255, 215, 0, 0.8);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  z-index: 10;
+}
+
+.btn-close-simple:hover {
+  background: rgba(255, 215, 0, 0.2);
+  border-color: rgba(255, 215, 0, 0.6);
+  color: #ffd700;
+}
+
+.btn-close-simple:active {
+  transform: scale(0.95);
+}
+
+/* Simple back/utility button */
+.btn-simple {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 1px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 215, 0, 0.4);
+  background: rgba(26, 26, 46, 0.9);
+  color: #ffd700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(5px);
+  text-transform: uppercase;
+}
+
+.btn-simple:hover {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: #ffd700;
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.2);
+}
+
+.btn-simple:active {
+  transform: scale(0.97);
+}
+
+/* Header buttons (MENU, INFO) */
+.btn-header {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 2px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  background: rgba(0, 0, 0, 0.3);
+  color: rgba(255, 215, 0, 0.85);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+}
+
+.btn-header:hover {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: rgba(255, 215, 0, 0.6);
+  color: #ffd700;
+}
+
+.btn-header:active {
+  transform: scale(0.95);
+}
+
+/* Primary action buttons (Flip Coin, Start Match) - Large & prominent */
+.btn-primary-action {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+  font-size: 1.3rem;
+  letter-spacing: 2px;
+  padding: 20px 50px;
+  border-radius: 12px;
+  border: 3px solid rgba(255, 215, 0, 0.6);
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.15), rgba(255, 215, 0, 0.05));
+  color: #ffd700;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  backdrop-filter: blur(8px);
+  text-transform: uppercase;
+  box-shadow: 
+    0 4px 20px rgba(255, 215, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary-action::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 215, 0, 0.2), transparent);
+  transition: left 0.5s ease;
+}
+
+.btn-primary-action:hover {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.25), rgba(255, 215, 0, 0.1));
+  border-color: #ffd700;
+  box-shadow: 
+    0 6px 30px rgba(255, 215, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transform: translateY(-2px);
+}
+
+.btn-primary-action:hover::before {
+  left: 100%;
+}
+
+.btn-primary-action:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: 
+    0 2px 15px rgba(255, 215, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Large start button with emoji */
+.btn-primary-action.start-btn-large {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 1.5rem;
+  padding: 24px 60px;
+  border-width: 3px;
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.2), rgba(255, 215, 0, 0.08));
+  box-shadow: 
+    0 8px 30px rgba(255, 215, 0, 0.3),
+    0 0 60px rgba(255, 215, 0, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.btn-primary-action.start-btn-large .btn-action-icon {
+  font-size: 2rem;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+.btn-primary-action.start-btn-large:hover {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.3), rgba(255, 215, 0, 0.12));
+  box-shadow: 
+    0 12px 40px rgba(255, 215, 0, 0.45),
+    0 0 80px rgba(255, 215, 0, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transform: translateY(-3px);
+}
+
+.btn-primary-action.start-btn-large:active {
+  transform: translateY(0) scale(0.97);
+  box-shadow: 
+    0 4px 20px rgba(255, 215, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
 /* Victory Screen Enhanced Styles */
 .victory-content {
   display: flex;
@@ -1822,6 +2025,35 @@
   font-weight: 600;
   color: #ffd700;
   margin-left: 4px;
+}
+
+/* Replay Controls - Positioned below the board */
+.replay-controls-below-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  background: rgba(26, 26, 46, 0.95);
+  border: 2px solid rgba(255, 215, 0, 0.4);
+  border-radius: 20px;
+  padding: 6px 16px;
+  width: fit-content;
+  box-shadow: 0 4px 20px rgba(255, 215, 0, 0.3);
+}
+
+.replay-controls-below-board .replay-btn-small {
+  width: 36px;
+  height: 36px;
+  font-size: 1.1rem;
+}
+
+.replay-controls-below-board .replay-text {
+  font-size: 0.9rem;
 }
 
 /* Info Modal Content - Match Menu Style */
@@ -3088,5 +3320,1015 @@
   .turn-indicator-container {
     padding: 10px 15px;
     margin-bottom: 10px;
+  }
+}
+
+/* ============================================
+   PROFESSIONAL MENU REDESIGN
+   ============================================ */
+
+/* Logo Section */
+.logo-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+}
+
+.logo-icon {
+  font-size: 3.5rem;
+  filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.5));
+  animation: logo-pulse 2s ease-in-out infinite;
+}
+
+@keyframes logo-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+/* Section Titles */
+.section-title {
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 25px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  position: relative;
+  display: inline-block;
+}
+
+.section-title::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #ffd700, transparent);
+}
+
+/* Game Modes Section */
+.game-modes-section {
+  width: 100%;
+  max-width: 1000px;
+  padding: 40px 20px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mode-cards {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.mode-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 25px 30px;
+  min-width: 280px;
+  max-width: 320px;
+  border: 2px solid rgba(255, 215, 0, 0.3);
+  border-radius: 16px;
+  background: rgba(26, 26, 46, 0.6);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  color: white;
+  position: relative;
+  overflow: hidden;
+}
+
+.mode-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 215, 0, 0.1), transparent);
+  transition: left 0.5s ease;
+}
+
+.mode-card:hover::before {
+  left: 100%;
+}
+
+.mode-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(255, 215, 0, 0.7);
+  box-shadow: 0 15px 35px rgba(255, 215, 0, 0.2);
+}
+
+.mode-card.featured {
+  border-color: rgba(255, 215, 0, 0.6);
+  background: rgba(255, 215, 0, 0.1);
+  transform: scale(1.05);
+}
+
+.mode-card.featured:hover {
+  transform: scale(1.05) translateY(-5px);
+}
+
+.mode-icon-wrapper {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 215, 0, 0.1);
+  border-radius: 12px;
+  border: 2px solid rgba(255, 215, 0, 0.3);
+}
+
+.mode-icon {
+  font-size: 2rem;
+}
+
+.mode-content {
+  flex: 1;
+  text-align: left;
+}
+
+.mode-content h3 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-bottom: 5px;
+  color: #ffd700;
+}
+
+.mode-content p {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.mode-arrow {
+  font-size: 1.5rem;
+  color: rgba(255, 215, 0, 0.5);
+  transition: all 0.3s ease;
+}
+
+.mode-card:hover .mode-arrow {
+  color: #ffd700;
+  transform: translateX(5px);
+}
+
+/* Rules Section */
+.rules-section {
+  width: 100%;
+  max-width: 1200px;
+  padding: 30px 20px 60px;
+  z-index: 1;
+}
+
+.rules-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.rules-tabs {
+  display: flex;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 8px;
+  border-radius: 50px;
+  border: 1px solid rgba(255, 215, 0, 0.2);
+}
+
+.rules-tab {
+  padding: 12px 30px;
+  border: none;
+  border-radius: 50px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.rules-tab:hover {
+  color: white;
+  background: rgba(255, 215, 0, 0.1);
+}
+
+.rules-tab.active {
+  background: rgba(255, 215, 0, 0.2);
+  color: #ffd700;
+  border: 1px solid rgba(255, 215, 0, 0.4);
+}
+
+.rules-content {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 20px;
+  padding: 30px;
+  border: 1px solid rgba(255, 215, 0, 0.1);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .logo-section {
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .logo-icon {
+    font-size: 2.5rem;
+  }
+  
+  .section-title {
+    font-size: 1.4rem;
+  }
+  
+  .mode-cards {
+    flex-direction: column;
+    align-items: center;
+  }
+  
+  .mode-card {
+    min-width: 100%;
+    max-width: 100%;
+    padding: 20px;
+  }
+  
+  .mode-card.featured {
+    transform: none;
+  }
+  
+  .mode-card.featured:hover {
+    transform: translateY(-5px);
+  }
+  
+  .rules-tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 20px;
+  }
+  
+  .rules-tab {
+    padding: 10px 20px;
+    font-size: 0.9rem;
+  }
+  
+  .rules-content {
+    padding: 20px 15px;
+  }
+}
+
+/* ============================================
+   PROFESSIONAL BUTTONS & COMPONENTS
+   ============================================ */
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 32px;
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.2) 0%, rgba(255, 215, 0, 0.1) 100%);
+  border: 2px solid rgba(255, 215, 0, 0.5);
+  border-radius: 50px;
+  color: #ffd700;
+  font-size: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  backdrop-filter: blur(10px);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.3) 0%, rgba(255, 215, 0, 0.2) 100%);
+  border-color: #ffd700;
+  transform: translateY(-3px);
+  box-shadow: 0 10px 30px rgba(255, 215, 0, 0.3);
+}
+
+.btn-primary:active {
+  transform: translateY(-1px);
+}
+
+.btn-large {
+  padding: 20px 40px;
+  font-size: 1.2rem;
+}
+
+.btn-icon-only {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 215, 0, 0.4);
+  border-radius: 50%;
+  color: white;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: inherit;
+  line-height: 1;
+}
+
+.btn-icon-only:hover {
+  background: rgba(255, 215, 0, 0.2);
+  border-color: rgba(255, 215, 0, 0.8);
+  transform: scale(1.1);
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+}
+
+.btn-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: rgba(255, 107, 107, 0.15);
+  border: 2px solid rgba(255, 107, 107, 0.5);
+  border-radius: 50%;
+  color: #ff6b6b;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: inherit;
+  line-height: 1;
+  padding: 0;
+}
+
+.btn-close:hover {
+  background: rgba(255, 107, 107, 0.25);
+  border-color: #ff6b6b;
+  transform: rotate(90deg);
+  box-shadow: 0 0 10px rgba(255, 107, 107, 0.3);
+}
+
+.action-buttons {
+  display: flex;
+  gap: 15px;
+  margin-top: 30px;
+}
+
+.action-buttons.centered {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin: 60px auto 50px;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.action-buttons.centered .btn-primary-action {
+  margin: 0;
+}
+
+/* ============================================
+   SELECTION PREVIEW
+   ============================================ */
+
+.selection-preview {
+  margin-top: 40px;
+  display: flex;
+  justify-content: center;
+}
+
+.preview-card {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 215, 0, 0.2);
+  border-radius: 16px;
+  padding: 20px 40px;
+  text-align: center;
+  backdrop-filter: blur(10px);
+}
+
+.preview-label {
+  display: block;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+}
+
+.preview-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+}
+
+.preview-avatar {
+  font-size: 2.5rem;
+}
+
+.preview-name {
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: #ffd700;
+}
+
+/* ============================================
+   AI SELECTION CARDS
+   ============================================ */
+
+.mode-cards.ai-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+  max-width: 800px;
+  margin: 0 auto;
+  justify-content: center;
+}
+
+.mode-card.ai-card {
+  width: 100%;
+  max-width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 15px 20px;
+}
+
+.ai-avatar {
+  width: 50px;
+  height: 50px;
+  font-size: 2rem;
+  background: rgba(255, 215, 0, 0.15);
+}
+
+.ai-description {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 4px;
+}
+
+.selected-indicator {
+  margin-left: auto;
+  animation: check-pop 0.3s ease;
+}
+
+@keyframes check-pop {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+/* ============================================
+   EVE CONFIGURATION
+   ============================================ */
+
+.eve-config {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 30px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.eve-side {
+  flex: 1;
+  min-width: 280px;
+  max-width: 350px;
+}
+
+.eve-side-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 15px;
+  text-align: center;
+}
+
+.ai-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.ai-option:hover {
+  background: rgba(255, 215, 0, 0.1);
+  border-color: rgba(255, 215, 0, 0.3);
+}
+
+.ai-option.active {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: rgba(255, 215, 0, 0.5);
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.2);
+}
+
+.ai-option-avatar {
+  font-size: 1.8rem;
+}
+
+.ai-option-name {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: white;
+}
+
+.eve-vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 40px;
+}
+
+.vs-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.2), rgba(255, 107, 107, 0.2));
+  border: 2px solid rgba(255, 215, 0, 0.4);
+  border-radius: 50%;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #ffd700;
+  animation: vs-pulse 2s ease-in-out infinite;
+}
+
+@keyframes vs-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
+  50% { transform: scale(1.05); box-shadow: 0 0 30px rgba(255, 215, 0, 0.5); }
+}
+
+.matchup-card {
+  padding: 25px 50px;
+}
+
+.matchup-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+}
+
+.matchup-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.matchup-team .matchup-avatar {
+  font-size: 3rem;
+}
+
+.matchup-team .matchup-name {
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.vs-divider {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: rgba(255, 215, 0, 0.6);
+}
+
+/* ============================================
+   GAME HEADER - PROFESSIONAL
+   ============================================ */
+
+.game-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 25px;
+  background: rgba(0, 0, 0, 0.4);
+  border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+  backdrop-filter: blur(10px);
+}
+
+.header-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-logo-small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-icon-small {
+  font-size: 1.8rem;
+}
+
+.game-title-small {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #ffd700;
+  letter-spacing: 1px;
+}
+
+.turn-badge {
+  padding: 6px 16px;
+  background: rgba(255, 215, 0, 0.15);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 50px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* ============================================
+   STATUS BAR
+   ============================================ */
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  background: rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  gap: 20px;
+}
+
+.throne-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ============================================
+   MODAL & OVERLAY - PROFESSIONAL
+   ============================================ */
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal-card {
+  position: relative;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 24px;
+  padding: 40px;
+  max-width: 500px;
+  width: 100%;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(255, 215, 0, 0.1);
+  animation: modal-appear 0.3s ease;
+}
+
+@keyframes modal-appear {
+  0% { opacity: 0; transform: scale(0.9) translateY(20px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.modal-card .btn-close {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+}
+
+/* ============================================
+   VICTORY MODAL
+   ============================================ */
+
+.victory-card {
+  text-align: center;
+  max-width: 450px;
+}
+
+.victory-emoji {
+  font-size: 5rem;
+  margin-bottom: 20px;
+  animation: emoji-bounce 1s ease infinite;
+}
+
+@keyframes emoji-bounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+.victory-title {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #ffd700;
+  margin-bottom: 10px;
+  text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+}
+
+.victory-subtitle {
+  font-size: 1.1rem;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 30px;
+}
+
+.victory-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.victory-secondary-actions {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-text:hover {
+  color: white;
+}
+
+/* ============================================
+   INFO MODAL IN GAME
+   ============================================ */
+
+.info-modal-content {
+  max-width: 700px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.info-modal-content .info-section-header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.info-modal-content .info-section-header h2 {
+  font-size: 1.5rem;
+  color: #ffd700;
+  margin: 0;
+}
+
+/* ============================================
+   WAR CRY BUTTON - MODERN
+   ============================================ */
+
+.war-cry-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.war-cry-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 24px;
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.2), rgba(255, 107, 107, 0.2));
+  border: 2px solid rgba(255, 215, 0, 0.5);
+  border-radius: 50px;
+  color: #ffd700;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  position: relative;
+  overflow: hidden;
+}
+
+.war-cry-btn::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  background: radial-gradient(circle, rgba(255, 215, 0, 0.4) 0%, transparent 70%);
+  transform: translate(-50%, -50%);
+  transition: all 0.5s ease;
+}
+
+.war-cry-btn:hover::before {
+  width: 200%;
+  height: 200%;
+}
+
+.war-cry-btn:hover:not(:disabled) {
+  border-color: #ffd700;
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+  transform: translateY(-2px);
+}
+
+.war-cry-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.war-cry-desc {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  text-align: center;
+  max-width: 200px;
+}
+
+/* ============================================
+   AI PANEL - MODERN
+   ============================================ */
+
+.ai-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  padding: 20px;
+  min-width: 140px;
+}
+
+.ai-speech-container {
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ai-speech-bubble {
+  position: relative;
+  background: white;
+  border: 2px solid #333;
+  border-radius: 20px;
+  padding: 12px 16px;
+  max-width: 180px;
+  font-size: 0.85rem;
+  color: #333;
+  text-align: center;
+  animation: bubble-pop 0.3s ease;
+}
+
+@keyframes bubble-pop {
+  0% { transform: scale(0); opacity: 0; }
+  80% { transform: scale(1.1); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.ai-speech-bubble::before {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 10px solid #333;
+}
+
+.ai-speech-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 8px solid white;
+}
+
+.ai-avatar-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-avatar {
+  width: 70px;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 215, 0, 0.1);
+  border: 2px solid rgba(255, 215, 0, 0.3);
+  border-radius: 50%;
+  font-size: 2.5rem;
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.1);
+}
+
+.ai-name-badge {
+  padding: 6px 12px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 50px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .eve-config {
+    flex-direction: column;
+    align-items: center;
+  }
+  
+  .eve-side {
+    width: 100%;
+  }
+  
+  .eve-vs {
+    padding: 10px 0;
+  }
+  
+  .matchup-display {
+    flex-direction: column;
+    gap: 15px;
+  }
+  
+  .vs-divider {
+    transform: rotate(90deg);
+  }
+  
+  .game-header {
+    padding: 12px 15px;
+  }
+  
+  .game-title-small {
+    font-size: 1rem;
+  }
+  
+  .turn-badge {
+    font-size: 0.75rem;
+    padding: 4px 12px;
+  }
+  
+  .modal-card {
+    padding: 30px 20px;
+    margin: 10px;
+  }
+  
+  .victory-emoji {
+    font-size: 3.5rem;
+  }
+  
+  .victory-title {
+    font-size: 1.5rem;
+  }
+  
+  .victory-secondary-actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .ai-panel {
+    min-width: auto;
+    padding: 10px;
+  }
+  
+  .ai-avatar {
+    width: 50px;
+    height: 50px;
+    font-size: 1.8rem;
+  }
+  
+  .ai-name-badge {
+    font-size: 0.7rem;
+    padding: 4px 8px;
   }
 }

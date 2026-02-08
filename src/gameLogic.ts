@@ -34,7 +34,105 @@ export function isThroneSquare(pos: Position): boolean {
   return THRONE_SQUARES.some(throne => isSamePosition(throne, pos));
 }
 
+/**
+ * WAR CRY – RIDISPOSIZIONE REALE - getValidMoves
+ * 
+ * Calcola le mosse valide per un pezzo, considerando War Cry.
+ * 
+ * Durante War Cry:
+ * - Pezzi adiacenti al Re possono fare swap + movimento normale
+ * - Re non può muovere
+ * - Dopo swap, il pezzo non può catturare
+ */
 export function getValidMoves(piece: Piece, board: Square[][], game: Game): Position[] {
+  const moves: Position[] = [];
+  
+  // POST-SWAP: Se swappedPieceId è impostato, SOLO quel pezzo può muovere
+  if (game.swappedPieceId) {
+    if (piece.id !== game.swappedPieceId) {
+      console.log('🚫 Post-swap: Only piece', game.swappedPieceId, 'can move. Piece', piece.id, 'blocked.');
+      return moves;
+    }
+    console.log('✅ Post-swap: Piece', piece.id, 'can move (no captures)');
+    // Post-swap: mosse normali MA nessuna cattura
+    const normalMoves = getMovesForPieceType(piece, board);
+    const movesWithoutCaptures = normalMoves.filter(move => {
+      const targetPiece = getPieceAt(board, move);
+      return targetPiece === null; // Solo caselle vuote
+    });
+    console.log('📍 Post-swap moves (no captures):', movesWithoutCaptures.length);
+    return movesWithoutCaptures;
+  }
+  
+  // WAR CRY ATTIVO
+  if (game.warCryActive && game.warCryTurn === piece.color) {
+    // IL RE NON PUÒ MUOVERE durante War Cry
+    if (piece.type === 'king') {
+      console.log('🔒 War Cry: King cannot move');
+      return moves;
+    }
+    
+    // Trova il Re
+    const king = board.flat().find(s => s.piece?.type === 'king' && s.piece.color === piece.color)?.piece;
+    if (!king) {
+      console.log('❌ War Cry: King not found');
+      return moves;
+    }
+    
+    // CONTROLLO SE IL PEZZO È ADIACENTE AL RE
+    const rowDiff = Math.abs(piece.position.row - king.position.row);
+    const colDiff = Math.abs(piece.position.col - king.position.col);
+    const isAdjacentToKing = rowDiff <= 1 && colDiff <= 1 && (rowDiff > 0 || colDiff > 0);
+    
+    if (!isAdjacentToKing) {
+      // Pezzo non adiacente al Re: nessuna mossa disponibile durante War Cry
+      console.log('🚫 War Cry: Piece', piece.id, 'is NOT adjacent to King - no moves');
+      return moves;
+    }
+    
+    console.log('✅ War Cry: Piece', piece.id, 'is adjacent to King');
+    
+    // FASE 1: Se non ha ancora fatto swap, può fare swap
+    if (!piece.hasSwappedThisTurn) {
+      // Trova pezzi alleati entro 1 casella (per swap)
+      const nearbyAllies = getNearbyAllies(board, piece);
+      nearbyAllies.forEach(ally => {
+        if (ally.id !== king.id) {
+          // Può scambiare con questo alleato
+          moves.push({
+            ...ally.position,
+            isWarCrySwap: true,
+            fromPieceId: piece.id,
+            toPieceId: ally.id
+          });
+        }
+      });
+      console.log('🔄 War Cry: Piece can swap with', moves.length, 'allies');
+    }
+    
+    // FASE 2: Se ha fatto swap, può fare movimento normale (ma non catturare)
+    if (piece.hasSwappedThisTurn && !piece.hasMovedThisTurn) {
+      const normalMoves = getMovesForPieceType(piece, board);
+      // Filtra catture: non può catturare dopo swap
+      const movesWithoutCaptures = normalMoves.filter(move => {
+        const targetPiece = getPieceAt(board, move);
+        return targetPiece === null;
+      });
+      moves.push(...movesWithoutCaptures);
+      console.log('⚔️ War Cry: Piece can move (no captures):', movesWithoutCaptures.length, 'moves');
+    }
+    
+    return moves;
+  }
+  
+  // MOSSE NORMALI (fuori War Cry)
+  return getMovesForPieceType(piece, board);
+}
+
+/**
+ * Ottiene le mosse normali per un pezzo basandosi sul tipo
+ */
+function getMovesForPieceType(piece: Piece, board: Square[][]): Position[] {
   const moves: Position[] = [];
   
   switch (piece.type) {
@@ -43,22 +141,53 @@ export function getValidMoves(piece: Piece, board: Square[][], game: Game): Posi
       break;
     case 'rook':
       moves.push(...getRookMoves(piece, board));
+      if (piece.level >= 2) {
+        moves.push(...getRookL2DiagonalMoves(piece, board));
+      }
       break;
     case 'knight':
-      moves.push(...getKnightMoves(piece, board, game));
+      const knightMoves = getKnightMoves(piece, board);
+      moves.push(...knightMoves);
+      if (piece.level >= 2) {
+        knightMoves.forEach(lMove => {
+          const extraMoves = getKnightL2ExtraMoves(piece, board, lMove);
+          moves.push(...extraMoves);
+        });
+      }
       break;
     case 'bishop':
       moves.push(...getBishopMoves(piece, board));
       break;
     case 'queen':
-      moves.push(...getQueenMoves(piece, board, game));
+      moves.push(...getQueenMoves(piece, board));
       break;
     case 'king':
       moves.push(...getKingMoves(piece, board));
+      if (piece.level >= 2 && !piece.kingL2AbilityUsed) {
+        moves.push(...getKingL2DoubleMove(piece, board));
+      }
       break;
   }
   
   return moves.filter(pos => isValidPosition(pos));
+}
+
+function getNearbyAllies(board: Square[][], piece: Piece): Piece[] {
+  const allies: Piece[] = [];
+  for (let row = 0; row < BOARD_SIZE; row++) {
+    for (let col = 0; col < BOARD_SIZE; col++) {
+      const square = board[row][col];
+      if (square.piece && square.piece.color === piece.color && square.piece.id !== piece.id) {
+        // Distanza diagonale inclusa - tutte le 8 caselle intorno (chebyshev distance <= 1)
+        const rowDiff = Math.abs(piece.position.row - row);
+        const colDiff = Math.abs(piece.position.col - col);
+        if (rowDiff <= 1 && colDiff <= 1) {
+          allies.push(square.piece);
+        }
+      }
+    }
+  }
+  return allies;
 }
 
 function getPawnMoves(piece: Piece, board: Square[][]): Position[] {
@@ -87,14 +216,31 @@ function getPawnMoves(piece: Piece, board: Square[][]): Position[] {
       }
     });
   } else {
-    const allDirections = [
-      { row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 },
-      { row: -1, col: -1 }, { row: -1, col: 1 }, { row: 1, col: -1 }, { row: 1, col: 1 },
-    ];
-    allDirections.forEach(dir => {
+    // Pedone L2: Avanzata Tattica
+    // Movimento: 1 casella in avanti (vuota) OPPURE 1 casella in diagonale (vuota o per catturare)
+    // Cattura: SOLO in diagonale (come pedone base)
+    
+    const forwardDir = piece.color === 'white' ? -1 : 1;
+    
+    // 1 casella in avanti (solo se vuota)
+    const forward = { row: piece.position.row + forwardDir, col: piece.position.col };
+    if (isEmpty(board, forward)) {
+      moves.push(forward);
+    }
+    
+    // 1 casella in diagonale (vuota O per catturare)
+    const diagonalDirs = piece.color === 'white'
+      ? [{ row: -1, col: -1 }, { row: -1, col: 1 }]  // diagonali avanti
+      : [{ row: 1, col: -1 }, { row: 1, col: 1 }];   // diagonali avanti per nero
+    
+    diagonalDirs.forEach(dir => {
       const pos = { row: piece.position.row + dir.row, col: piece.position.col + dir.col };
-      if (isValidPosition(pos) && (isEmpty(board, pos) || isEnemy(board, pos, piece.color))) {
-        moves.push(pos);
+      if (isValidPosition(pos)) {
+        if (isEmpty(board, pos)) {
+          moves.push({ ...pos, isPawnL2Move: true });
+        } else if (isEnemy(board, pos, piece.color)) {
+          moves.push(pos);
+        }
       }
     });
   }
@@ -118,34 +264,17 @@ function getRookMoves(piece: Piece, board: Square[][]): Position[] {
         moves.push(pos);
       } else {
         if (pieceAt.color !== piece.color) {
-          if (!(pieceAt.type === 'rook' && pieceAt.level >= 2 && piece.level === 1)) {
-            moves.push(pos);
-          }
+          moves.push(pos);
         }
         break;
       }
     }
   });
   
-  if (piece.level >= 2) {
-    const diagonals = [
-      { row: -1, col: -1 }, { row: -1, col: 1 }, { row: 1, col: -1 }, { row: 1, col: 1 },
-    ];
-    diagonals.forEach(dir => {
-      const pos = { row: piece.position.row + dir.row, col: piece.position.col + dir.col };
-      if (isValidPosition(pos) && (isEmpty(board, pos) || isEnemy(board, pos, piece.color))) {
-        const pieceAt = getPieceAt(board, pos);
-        if (!(pieceAt?.type === 'rook' && pieceAt.level >= 2 && piece.level === 1)) {
-          moves.push(pos);
-        }
-      }
-    });
-  }
-  
   return moves;
 }
 
-function getKnightMoves(piece: Piece, board: Square[][], _game: Game): Position[] {
+function getKnightMoves(piece: Piece, board: Square[][]): Position[] {
   const moves: Position[] = [];
   const knightMoves = [
     { row: -2, col: -1 }, { row: -2, col: 1 }, { row: -1, col: -2 }, { row: -1, col: 2 },
@@ -156,18 +285,6 @@ function getKnightMoves(piece: Piece, board: Square[][], _game: Game): Position[
     const pos = { row: piece.position.row + move.row, col: piece.position.col + move.col };
     if (isValidPosition(pos) && (isEmpty(board, pos) || isEnemy(board, pos, piece.color))) {
       moves.push(pos);
-    }
-    
-    if (piece.level >= 2) {
-      const slideDirections = [
-        { row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 },
-      ];
-      slideDirections.forEach(dir => {
-        const slidePos = { row: pos.row + dir.row, col: pos.col + dir.col };
-        if (isValidPosition(slidePos) && isEmpty(board, slidePos)) {
-          moves.push(slidePos);
-        }
-      });
     }
   });
   
@@ -190,7 +307,7 @@ function getBishopMoves(piece: Piece, board: Square[][]): Position[] {
       if (pieceAt === null) {
         moves.push(pos);
       } else {
-        if (piece.level >= 3 && isAlly(board, pos, piece.color) && !jumped) {
+        if (piece.level >= 2 && isAlly(board, pos, piece.color) && !jumped) {
           jumped = true;
           continue;
         }
@@ -202,22 +319,10 @@ function getBishopMoves(piece: Piece, board: Square[][]): Position[] {
     }
   });
   
-  if (piece.level >= 2) {
-    const straight = [
-      { row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 },
-    ];
-    straight.forEach(dir => {
-      const pos = { row: piece.position.row + dir.row, col: piece.position.col + dir.col };
-      if (isValidPosition(pos) && (isEmpty(board, pos) || isEnemy(board, pos, piece.color))) {
-        moves.push(pos);
-      }
-    });
-  }
-  
   return moves;
 }
 
-function getQueenMoves(piece: Piece, board: Square[][], _game: Game): Position[] {
+function getQueenMoves(piece: Piece, board: Square[][]): Position[] {
   const moves: Position[] = [];
   const directions = [
     { row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 },
@@ -241,19 +346,6 @@ function getQueenMoves(piece: Piece, board: Square[][], _game: Game): Position[]
     }
   });
   
-  if (piece.level >= 2) {
-    const adjacent = [
-      { row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 },
-      { row: -1, col: -1 }, { row: -1, col: 1 }, { row: 1, col: -1 }, { row: 1, col: 1 },
-    ];
-    adjacent.forEach(dir => {
-      const pos = { row: piece.position.row + dir.row, col: piece.position.col + dir.col };
-      if (isValidPosition(pos) && isAlly(board, pos, piece.color)) {
-        moves.push(pos);
-      }
-    });
-  }
-  
   return moves;
 }
 
@@ -265,14 +357,50 @@ function getKingMoves(piece: Piece, board: Square[][]): Position[] {
   ];
   
   directions.forEach(dir => {
-    for (let i = 1; i <= 2; i++) {
-      const pos = { row: piece.position.row + dir.row * i, col: piece.position.col + dir.col * i };
+    const pos = { row: piece.position.row + dir.row, col: piece.position.col + dir.col };
+    if (isValidPosition(pos) && (isEmpty(board, pos) || isEnemy(board, pos, piece.color))) {
+      moves.push(pos);
+    }
+  });
+  
+  return moves;
+}
+
+export function getRookL2DiagonalMoves(piece: Piece, board: Square[][]): Position[] {
+  if (piece.type !== 'rook' || piece.level < 2) return [];
+  
+  const moves: Position[] = [];
+  const diagonals = [
+    { row: -1, col: -1 }, { row: -1, col: 1 }, { row: 1, col: -1 }, { row: 1, col: 1 },
+  ];
+  
+  diagonals.forEach(dir => {
+    const pos = { row: piece.position.row + dir.row, col: piece.position.col + dir.col, isL2Ability: true, l2AbilityType: 'rook-diagonal' as const };
+    if (isValidPosition(pos) && isEmpty(board, pos)) {
+      moves.push(pos);
+    }
+  });
+  
+  return moves;
+}
+
+export function getKingL2DoubleMove(piece: Piece, board: Square[][]): Position[] {
+  if (piece.type !== 'king' || piece.level < 2) return [];
+  
+  const moves: Position[] = [];
+  const directions = [
+    { row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 },
+    { row: -1, col: -1 }, { row: -1, col: 1 }, { row: 1, col: -1 }, { row: 1, col: 1 },
+  ];
+  
+  directions.forEach(dir => {
+    for (let i = 2; i <= 2; i++) {
+      const pos = { row: piece.position.row + dir.row * i, col: piece.position.col + dir.col * i, isL2Ability: true, l2AbilityType: 'king-double' as const };
       if (!isValidPosition(pos)) break;
       
       const pieceAt = getPieceAt(board, pos);
-      if (pieceAt === null || pieceAt.color !== piece.color) {
+      if (pieceAt === null) {
         moves.push(pos);
-        if (pieceAt !== null) break;
       } else {
         break;
       }
@@ -282,6 +410,203 @@ function getKingMoves(piece: Piece, board: Square[][]): Position[] {
   return moves;
 }
 
+export function getKnightL2ExtraMoves(piece: Piece, board: Square[][], from: Position): Position[] {
+  if (piece.type !== 'knight' || piece.level < 2) return [];
+  
+  const moves: Position[] = [];
+  const orthogonal = [
+    { row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 },
+  ];
+  
+  orthogonal.forEach(dir => {
+    const pos = { row: from.row + dir.row, col: from.col + dir.col, isL2Ability: true, l2AbilityType: 'knight-orthogonal' as const };
+    if (isValidPosition(pos) && isEmpty(board, pos)) {
+      moves.push(pos);
+    }
+  });
+  
+  return moves;
+}
+
+export function getKnightL2Moves(piece: Piece, board: Square[][]): Position[] {
+  if (piece.type !== 'knight' || piece.level < 2) return [];
+  
+  const moves: Position[] = [];
+  const knightMoves = [
+    { row: -2, col: -1 }, { row: -2, col: 1 }, { row: -1, col: -2 }, { row: -1, col: 2 },
+    { row: 1, col: -2 }, { row: 1, col: 2 }, { row: 2, col: -1 }, { row: 2, col: 1 },
+  ];
+  
+  knightMoves.forEach(move => {
+    const pos = { row: piece.position.row + move.row, col: piece.position.col + move.col };
+    if (isValidPosition(pos) && (isEmpty(board, pos) || isEnemy(board, pos, piece.color))) {
+      moves.push(pos);
+    }
+  });
+  
+  return moves;
+}
+
+export function countThroneSquaresControlledByQueen(board: Square[][], color: PieceColor): number {
+  let queenBonus = 0;
+  
+  for (const thronePos of THRONE_SQUARES) {
+    const piece = getPieceAt(board, thronePos);
+    if (piece && piece.color === color && piece.type === 'queen' && piece.level >= 2) {
+      // Regina L2 sul Trono: quella casella conta come 2
+      queenBonus += 1; // +1 extra oltre alla casella normale
+    }
+  }
+  
+  return queenBonus;
+}
+
+function isSquareThreatened(board: Square[][], pos: Position, byColor: PieceColor): boolean {
+  const directions = [
+    { row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 },
+    { row: -1, col: -1 }, { row: -1, col: 1 }, { row: 1, col: -1 }, { row: 1, col: 1 },
+  ];
+  
+  for (const dir of directions) {
+    for (let i = 1; i < BOARD_SIZE; i++) {
+      const checkPos = { row: pos.row + dir.row * i, col: pos.col + dir.col * i };
+      if (!isValidPosition(checkPos)) break;
+      
+      const piece = getPieceAt(board, checkPos);
+      if (piece) {
+        if (piece.color === byColor) {
+          if (piece.type === 'king') {
+            if (i === 1) return true;
+          } else if (piece.type === 'queen') {
+            return true;
+          } else if (piece.type === 'rook' && (dir.row === 0 || dir.col === 0)) {
+            return true;
+          } else if (piece.type === 'bishop' && dir.row !== 0 && dir.col !== 0) {
+            return true;
+          }
+        }
+        break;
+      }
+    }
+  }
+  
+  const knightMoves = [
+    { row: -2, col: -1 }, { row: -2, col: 1 }, { row: -1, col: -2 }, { row: -1, col: 2 },
+    { row: 1, col: -2 }, { row: 1, col: 2 }, { row: 2, col: -1 }, { row: 2, col: 1 },
+  ];
+  
+  for (const move of knightMoves) {
+    const checkPos = { row: pos.row + move.row, col: pos.col + move.col };
+    const piece = getPieceAt(board, checkPos);
+    if (piece && piece.color === byColor && piece.type === 'knight') {
+      return true;
+    }
+  }
+  
+  const pawnDir = byColor === 'white' ? 1 : -1;
+  const pawnCaptures = [
+    { row: pos.row + pawnDir, col: pos.col - 1 },
+    { row: pos.row + pawnDir, col: pos.col + 1 },
+  ];
+  
+  for (const capturePos of pawnCaptures) {
+    const piece = getPieceAt(board, capturePos);
+    if (piece && piece.color === byColor && piece.type === 'pawn') {
+      return true;
+    }
+  }
+  
+  return false;
+}
+
+function countThroneControl(board: Square[][], queenBonus: number): { white: number; black: number; whiteControlled: number[]; blackControlled: number[] } {
+  const whiteControlled: number[] = [];
+  const blackControlled: number[] = [];
+  
+  for (let i = 0; i < THRONE_SQUARES.length; i++) {
+    const thronePos = THRONE_SQUARES[i];
+    const piece = getPieceAt(board, thronePos);
+    const whiteThreat = isSquareThreatened(board, thronePos, 'white');
+    const blackThreat = isSquareThreatened(board, thronePos, 'black');
+    
+    if (piece) {
+      // Se un pezzo occupa la casella ma è minacciato dal nemico = conteso
+      if (piece.color === 'white' && !blackThreat) {
+        whiteControlled.push(i);
+      } else if (piece.color === 'black' && !whiteThreat) {
+        blackControlled.push(i);
+      }
+      // Se minacciato = conteso, non conta per nessuno
+    } else {
+      // Casella vuota: controllo per minaccia non contestata
+      if (whiteThreat && !blackThreat) {
+        whiteControlled.push(i);
+      } else if (blackThreat && !whiteThreat) {
+        blackControlled.push(i);
+      }
+    }
+  }
+  
+  return { 
+    white: whiteControlled.length + (queenBonus > 0 ? queenBonus : 0), 
+    black: blackControlled.length + (queenBonus < 0 ? Math.abs(queenBonus) : 0),
+    whiteControlled,
+    blackControlled
+  };
+}
+
+export function checkSupportPromotion(board: Square[][], capturingPiece: Piece, capturedPos: Position): Piece[] {
+  const promotedPieces: Piece[] = [];
+  
+  // Trova tutti i pezzi alleati L1 che minacciavano il pezzo catturato
+  for (let row = 0; row < BOARD_SIZE; row++) {
+    for (let col = 0; col < BOARD_SIZE; col++) {
+      const piece = board[row][col].piece;
+      if (piece && piece.color === capturingPiece.color && piece.level === 1 && piece.id !== capturingPiece.id) {
+        const moves = getValidMoves(piece, board, { 
+          board, 
+          currentPlayer: piece.color, 
+          moveHistory: [],
+          selectedPiece: null,
+          validMoves: [],
+          gameState: 'playing',
+          warCryUsed: { white: false, black: false },
+          warCryActive: false,
+          warCryTurn: undefined,
+          throneControlledSquares: { white: 0, black: 0 },
+          throneConsecutiveTurns: { white: 0, black: 0 },
+          throneCounters: { white: 0, black: 0 },
+          pieceThroneTurns: {},
+          mode: 'pvp',
+          playerRole: 'white',
+          isBoardFlipped: false,
+          isThinking: false,
+          lastMove: null,
+          difficulty: 'insecure',
+          language: 'en',
+          aiCommentary: ''
+        });
+        if (moves.some(m => m.row === capturedPos.row && m.col === capturedPos.col)) {
+          piece.level = 2;
+          promotedPieces.push(piece);
+        }
+      }
+    }
+  }
+  
+  return promotedPieces;
+}
+
+/**
+ * WAR CRY – RIDISPOSIZIONE REALE - makeMove
+ * 
+ * Gestisce mosse normali e War Cry swap.
+ * 
+ * Logica War Cry:
+ * 1. SWAP: Scambia posizioni, marca hasSwappedThisTurn, turno rimane uguale
+ * 2. MOVIMENTO POST-SWAP: Esegui movimento (no catture), disattiva War Cry, cambia turno
+ * 3. MOVIMENTO NORMALE: Logica standard
+ */
 export function makeMove(game: Game, from: Position, to: Position): Game {
   const newGame = JSON.parse(JSON.stringify(game)) as Game;
   const piece = getPieceAt(newGame.board, from);
@@ -289,87 +614,130 @@ export function makeMove(game: Game, from: Position, to: Position): Game {
   
   const captured = getPieceAt(newGame.board, to);
   
+  // ========================================
+  // WAR CRY SWAP (FASE 1: Scambio posizioni)
+  // ========================================
+  if (to.isWarCrySwap) {
+    console.log('🔄 WAR CRY SWAP: Starting swap');
+    
+    const allySquare = newGame.board.flat().find(s => s.piece?.id === to.toPieceId);
+    const allyPiece = allySquare?.piece;
+    
+    if (!allyPiece) {
+      console.log('❌ WAR CRY SWAP: Ally not found');
+      return game;
+    }
+    
+    // Salva posizioni originali
+    const pieceOriginalPos = { row: piece.position.row, col: piece.position.col };
+    const allyOriginalPos = { row: allyPiece.position.row, col: allyPiece.position.col };
+    
+    // SCAMBIO POSIZIONI
+    piece.position = { row: allyOriginalPos.row, col: allyOriginalPos.col };
+    allyPiece.position = { row: pieceOriginalPos.row, col: pieceOriginalPos.col };
+    
+    newGame.board[piece.position.row][piece.position.col].piece = piece;
+    newGame.board[allyPiece.position.row][allyPiece.position.col].piece = allyPiece;
+    
+    // Marca che ha fatto swap (per getValidMoves)
+    piece.hasSwappedThisTurn = true;
+    
+    // CRITICO: Imposta swappedPieceId - SOLO questo pezzo può essere selezionato e muovere
+    newGame.swappedPieceId = piece.id;
+    
+    // Il turno RIMANE allo stesso giocatore
+    newGame.lastMove = { from: pieceOriginalPos, to: allyOriginalPos };
+    newGame.selectedPiece = piece;
+    newGame.validMoves = getValidMoves(piece, newGame.board, newGame);
+    
+    console.log('✅ WAR CRY SWAP: Completed. Piece', piece.id, 'can now move (no captures)');
+    return newGame;
+  }
+  
+  // ========================================
+  // MOVIMENTO (normale o post-swap War Cry)
+  // ========================================
+  
   newGame.board[from.row][from.col].piece = null;
   piece.position = to;
   piece.hasMoved = true;
   
-  if (captured) {
-    piece.captures++;
-    if (piece.captures === 1) {
-      piece.level = 2;
-    } else if (piece.captures >= 2 && piece.type !== 'queen') {
-      piece.level = 3;
-    }
-    
+  const isEnemyCapture = captured && captured.color !== piece.color;
+  
+  if (isEnemyCapture) {
     if (captured.type === 'king') {
       newGame.gameState = piece.color === 'white' ? 'white-wins' : 'black-wins';
+    }
+    
+    if (piece.level === 1) {
+      piece.level = 2;
     }
   }
   
   newGame.board[to.row][to.col].piece = piece;
   
-  if (piece.type === 'queen' && piece.level >= 2 && isAlly(newGame.board, to, piece.color)) {
-    const ally = getPieceAt(newGame.board, to);
-    if (ally && ally.id !== piece.id) {
-      newGame.board[from.row][from.col].piece = ally;
-      ally.position = from;
+  // Controllo Trono
+  const whiteQueenBonus = countThroneSquaresControlledByQueen(newGame.board, 'white');
+  const blackQueenBonus = countThroneSquaresControlledByQueen(newGame.board, 'black');
+  const throneControl = countThroneControl(newGame.board, whiteQueenBonus - blackQueenBonus);
+  newGame.throneControlledSquares.white = throneControl.white;
+  newGame.throneControlledSquares.black = throneControl.black;
+  
+  // Controllo promozione per controllo Trono (2 turni consecutivi)
+  if (piece.level === 1 && !captured) {
+    const pieceThroneTurns = newGame.pieceThroneTurns[piece.id] || 0;
+    const throneIndex = THRONE_SQUARES.findIndex(t => isSamePosition(t, to));
+    
+    if (throneIndex !== -1) {
+      // Controlla se il pezzo controlla questa casella del Trono
+      const controlledByThisColor = piece.color === 'white' 
+        ? throneControl.whiteControlled.includes(throneIndex)
+        : throneControl.blackControlled.includes(throneIndex);
+      
+      if (controlledByThisColor) {
+        newGame.pieceThroneTurns[piece.id] = pieceThroneTurns + 1;
+        if (pieceThroneTurns + 1 >= 2) {
+          piece.level = 2;
+        }
+      }
     }
   }
   
-  // Gestione scambio Regina (livello 2+)
-  if (piece.type === 'queen' && piece.level >= 2 && isAlly(newGame.board, to, piece.color)) {
-    const ally = getPieceAt(newGame.board, to);
-    if (ally && ally.id !== piece.id) {
-      newGame.board[from.row][from.col].piece = ally;
-      ally.position = from;
-    }
-  }
-  
-  // Gestione conquista del trono
-  if (piece.type === 'king') {
-    if (isThroneSquare(to)) {
-      // Re nel trono
-      newGame.throneControl[piece.color] = true;
-    } else {
-      // Re esce dal trono - resetta contatore
-      newGame.throneControl[piece.color] = false;
-      newGame.throneTurns[piece.color] = 0;
-    }
-  }
-  
-  // Salva la mossa
   newGame.lastMove = { from, to };
-  
-  // Cambia turno
   newGame.currentPlayer = newGame.currentPlayer === 'white' ? 'black' : 'white';
   
-  // Resetta warCryActive per il giocatore che ha appena giocato
   const previousPlayer = newGame.currentPlayer === 'white' ? 'black' : 'white';
-  newGame.warCryActive[previousPlayer] = false;
   
-  // Dopo il cambio turno, gestisci contatore turni trono
-  if (newGame.throneControl[previousPlayer]) {
-    // Il giocatore precedente aveva il re nel trono
-    // Verifica se il re è ancora vivo e nel trono
-    const kingInThrone = newGame.board.flat().find(s => 
-      s.piece?.type === 'king' && 
-      s.piece.color === previousPlayer &&
-      isThroneSquare(s.piece.position)
-    )?.piece;
-    
-    if (kingInThrone) {
-      // Re sopravvissuto un altro turno nel trono
-      newGame.throneTurns[previousPlayer] += 1;
-      
-      // Vittoria dopo 2 turni consecutivi nel trono
-      if (newGame.throneTurns[previousPlayer] >= 3) {
-        newGame.gameState = previousPlayer === 'white' ? 'white-wins' : 'black-wins';
+  // Reset hasSwappedThisTurn e hasMovedThisTurn per tutti i pezzi del nuovo giocatore
+  for (let row = 0; row < BOARD_SIZE; row++) {
+    for (let col = 0; col < BOARD_SIZE; col++) {
+      const square = newGame.board[row][col];
+      if (square.piece && square.piece.color === newGame.currentPlayer) {
+        square.piece.hasSwappedThisTurn = false;
+        square.piece.hasMovedThisTurn = false;
       }
-    } else {
-      // Re catturato o uscito, resetta tutto
-      newGame.throneControl[previousPlayer] = false;
-      newGame.throneTurns[previousPlayer] = 0;
     }
+  }
+  
+  // Disattiva War Cry alla fine del turno
+  if (newGame.warCryActive) {
+    console.log('⚔️ WAR CRY: Deactivating at end of turn');
+    newGame.warCryActive = false;
+    newGame.warCryTurn = undefined;
+    newGame.swappedPieceId = undefined;  // Reset anche swappedPieceId
+  }
+  
+  // Gestione contatore Trono
+  if (newGame.throneControlledSquares[previousPlayer] >= 3) {
+    newGame.throneConsecutiveTurns[previousPlayer] += 1;
+    newGame.throneCounters[previousPlayer] = Math.min(2, newGame.throneCounters[previousPlayer] + 1);
+    
+    if (newGame.throneConsecutiveTurns[previousPlayer] >= 2) {
+      newGame.gameState = previousPlayer === 'white' ? 'white-wins' : 'black-wins';
+    }
+  } else {
+    newGame.throneConsecutiveTurns[previousPlayer] = 0;
+    newGame.throneCounters[previousPlayer] = Math.max(0, newGame.throneCounters[previousPlayer] - 1);
   }
   
   newGame.moveHistory.push({
@@ -385,14 +753,49 @@ export function makeMove(game: Game, from: Position, to: Position): Game {
   return newGame;
 }
 
-export function useWarCry(game: Game): Game {
+/**
+ * WAR CRY – RIDISPOSIZIONE REALE
+ * 
+ * Attiva War Cry per il giocatore corrente.
+ * 
+ * Regole:
+ * - Può essere attivato una sola volta per partita
+ * - Solo all'inizio del turno del giocatore
+ * - Solo se il Re NON è sotto minaccia
+ */
+export function activateWarCry(game: Game): Game {
   const newGame = JSON.parse(JSON.stringify(game)) as Game;
   const king = newGame.board.flat().find(s => s.piece?.type === 'king' && s.piece.color === newGame.currentPlayer)?.piece;
   
-  if (!king || newGame.warCryUsed[newGame.currentPlayer]) return game;
+  console.log('=== WAR CRY ACTIVATION ATTEMPT ===');
+  console.log('Current player:', newGame.currentPlayer);
+  console.log('King found:', !!king);
+  console.log('King position:', king?.position);
   
+  // Controllo 1: Re deve esistere
+  if (!king) {
+    console.log('❌ BLOCKED: No king found');
+    return game;
+  }
+  
+  // Controllo 2: War Cry non ancora usato
+  if (newGame.warCryUsed[newGame.currentPlayer]) {
+    console.log('❌ BLOCKED: War Cry already used by', newGame.currentPlayer);
+    return game;
+  }
+  
+  // Controllo 3: Re NON deve essere sotto minaccia
+  const enemyColor: PieceColor = newGame.currentPlayer === 'white' ? 'black' : 'white';
+  if (isSquareThreatened(newGame.board, king.position, enemyColor)) {
+    console.log('❌ BLOCKED: King is under attack');
+    return game;
+  }
+  
+  // Attivazione War Cry
+  console.log('✅ ACTIVATING WAR CRY!');
   newGame.warCryUsed[newGame.currentPlayer] = true;
-  newGame.warCryActive[newGame.currentPlayer] = true;
+  newGame.warCryActive = true;
+  newGame.warCryTurn = newGame.currentPlayer;
   
   return newGame;
 }
@@ -458,9 +861,11 @@ export function initializeGame(): Game {
     gameState: 'playing',
     moveHistory: [],
     warCryUsed: { white: false, black: false },
-    warCryActive: { white: false, black: false },
-    throneControl: { white: false, black: false },
-    throneTurns: { white: 0, black: 0 },
+    warCryActive: false,
+    throneControlledSquares: { white: 0, black: 0 },
+    throneConsecutiveTurns: { white: 0, black: 0 },
+    throneCounters: { white: 0, black: 0 },
+    pieceThroneTurns: {},
     mode: 'pvp' as const,
     playerRole: 'white' as const,
     isBoardFlipped: false,

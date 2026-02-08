@@ -1,5 +1,6 @@
-import type { Game, Piece, Position, PieceColor, Difficulty } from './constants';
-import { isThroneSquare, getValidMoves, getPieceAt } from './gameLogic';
+import type { Game, Piece, Position, PieceColor, Difficulty, Square } from './constants';
+import { BOARD_SIZE, THRONE_SQUARES } from './constants';
+import { getValidMoves, getPieceAt, countThroneSquaresControlledByQueen, isValidPosition } from './gameLogic';
 
 // Valori dei pezzi (in centesimi di pedone)
 const PIECE_VALUES: Record<string, number> = {
@@ -85,6 +86,14 @@ interface EvaluatedMove {
   useWarCry: boolean;
 }
 
+// Helper function to yield to main thread every N iterations
+let iterationCount = 0;
+const YIELD_INTERVAL = 100; // Yield every 100 iterations
+
+async function yieldToMain(): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
 export class KingsAscentAI {
   private readonly DEPTH_MAP: Record<Difficulty, number> = {
     insecure: 1,
@@ -104,6 +113,9 @@ export class KingsAscentAI {
     const depth = this.DEPTH_MAP[difficulty];
     const color = game.currentPlayer;
     
+    // Reset iteration counter at start of each move calculation
+    iterationCount = 0;
+    
     // Get all possible moves
     const allMoves = this.getAllPossibleMoves(game, color);
     
@@ -122,7 +134,7 @@ export class KingsAscentAI {
     
     for (const move of allMoves) {
       const testGame = this.simulateMove(game, move.from, move.to);
-      const score = this.minimax(testGame, depth - 1, -Infinity, Infinity, false, color);
+      const score = await this.minimax(testGame, depth - 1, -Infinity, Infinity, false, color);
       evaluatedMoves.push({
         from: move.from,
         to: move.to,
@@ -185,19 +197,11 @@ export class KingsAscentAI {
     
     const captured = newGame.board[to.row][to.col].piece;
     
-    // Execute move
     newGame.board[from.row][from.col].piece = null;
     piece.position = { ...to };
     piece.hasMoved = true;
     
     if (captured) {
-      piece.captures++;
-      if (piece.captures === 1) {
-        piece.level = 2;
-      } else if (piece.captures >= 2 && piece.type !== 'queen') {
-        piece.level = 3;
-      }
-      
       if (captured.type === 'king') {
         newGame.gameState = piece.color === 'white' ? 'white-wins' : 'black-wins';
       }
@@ -205,51 +209,45 @@ export class KingsAscentAI {
     
     newGame.board[to.row][to.col].piece = piece;
     
-    // Handle throne
-    if (piece.type === 'king') {
-      if (isThroneSquare(to)) {
-        newGame.throneControl[piece.color] = true;
-      } else {
-        newGame.throneControl[piece.color] = false;
-        newGame.throneTurns[piece.color] = 0;
-      }
+    const whiteQueenBonus = countThroneSquaresControlledByQueen(newGame.board, 'white');
+    const blackQueenBonus = countThroneSquaresControlledByQueen(newGame.board, 'black');
+    
+    newGame.throneControlledSquares.white = this.countThroneControlSimple(newGame.board, 'white') + whiteQueenBonus;
+    newGame.throneControlledSquares.black = this.countThroneControlSimple(newGame.board, 'black') + blackQueenBonus;
+    
+    newGame.currentPlayer = newGame.currentPlayer === 'white' ? 'black' : 'white';
+    
+    const previousPlayer = newGame.currentPlayer === 'white' ? 'black' : 'white';
+    
+    // Reset War Cry if it's now the same player's turn who activated it
+    if (newGame.warCryTurn === newGame.currentPlayer) {
+      newGame.warCryActive = false;
+      newGame.warCryTurn = undefined;
     }
     
-    // Change turn
-    const previousPlayer = newGame.currentPlayer;
-    newGame.currentPlayer = newGame.currentPlayer === 'white' ? 'black' : 'white';
-    newGame.warCryActive[previousPlayer] = false;
-    
-    // Handle throne turns
-    if (newGame.throneControl[previousPlayer]) {
-      const kingInThrone = newGame.board.flat().find(s => 
-        s.piece?.type === 'king' && 
-        s.piece.color === previousPlayer &&
-        isThroneSquare(s.piece.position)
-      )?.piece;
+    if (newGame.throneControlledSquares[previousPlayer] >= 3) {
+      newGame.throneConsecutiveTurns[previousPlayer] += 1;
+      newGame.throneCounters[previousPlayer] = Math.min(2, newGame.throneCounters[previousPlayer] + 1);
       
-      if (kingInThrone) {
-        newGame.throneTurns[previousPlayer] += 1;
-        if (newGame.throneTurns[previousPlayer] >= 3) {
-          newGame.gameState = previousPlayer === 'white' ? 'white-wins' : 'black-wins';
-        }
-      } else {
-        newGame.throneControl[previousPlayer] = false;
-        newGame.throneTurns[previousPlayer] = 0;
+      if (newGame.throneConsecutiveTurns[previousPlayer] >= 2) {
+        newGame.gameState = previousPlayer === 'white' ? 'white-wins' : 'black-wins';
       }
+    } else {
+      newGame.throneConsecutiveTurns[previousPlayer] = 0;
+      newGame.throneCounters[previousPlayer] = Math.max(0, newGame.throneCounters[previousPlayer] - 1);
     }
     
     return newGame;
   }
 
-  private minimax(
+  private async minimax(
     game: Game,
     depth: number,
     alpha: number,
     beta: number,
     isMaximizing: boolean,
     aiColor: PieceColor
-  ): number {
+  ): Promise<number> {
     if (depth === 0 || game.gameState !== 'playing') {
       return this.evaluatePosition(game, aiColor);
     }
@@ -264,8 +262,13 @@ export class KingsAscentAI {
     if (isMaximizing) {
       let maxEval = -Infinity;
       for (const move of allMoves) {
+        iterationCount++;
+        if (iterationCount % YIELD_INTERVAL === 0) {
+          await yieldToMain();
+        }
+        
         const newGame = this.simulateMove(game, move.from, move.to);
-        const eval_ = this.minimax(newGame, depth - 1, alpha, beta, false, aiColor);
+        const eval_ = await this.minimax(newGame, depth - 1, alpha, beta, false, aiColor);
         maxEval = Math.max(maxEval, eval_);
         alpha = Math.max(alpha, eval_);
         if (beta <= alpha) break;
@@ -274,8 +277,13 @@ export class KingsAscentAI {
     } else {
       let minEval = Infinity;
       for (const move of allMoves) {
+        iterationCount++;
+        if (iterationCount % YIELD_INTERVAL === 0) {
+          await yieldToMain();
+        }
+        
         const newGame = this.simulateMove(game, move.from, move.to);
-        const eval_ = this.minimax(newGame, depth - 1, alpha, beta, true, aiColor);
+        const eval_ = await this.minimax(newGame, depth - 1, alpha, beta, true, aiColor);
         minEval = Math.min(minEval, eval_);
         beta = Math.min(beta, eval_);
         if (beta <= alpha) break;
@@ -311,16 +319,15 @@ export class KingsAscentAI {
     }
 
     // Throne control
-    const aiKing = this.findKing(game, aiColor);
-    const enemyKing = this.findKing(game, enemyColor);
+    score += game.throneControlledSquares[aiColor] * 150;
+    score += game.throneConsecutiveTurns[aiColor] * 300;
+    score += game.throneCounters[aiColor] * 100;
+    score += countThroneSquaresControlledByQueen(game.board, aiColor) * 150;
     
-    if (aiKing && isThroneSquare(aiKing.position)) {
-      score += 500 + (game.throneTurns[aiColor] * 200);
-    }
-    
-    if (enemyKing && isThroneSquare(enemyKing.position)) {
-      score -= 500 + (game.throneTurns[enemyColor] * 200);
-    }
+    score -= game.throneControlledSquares[enemyColor] * 150;
+    score -= game.throneConsecutiveTurns[enemyColor] * 300;
+    score -= game.throneCounters[enemyColor] * 100;
+    score -= countThroneSquaresControlledByQueen(game.board, enemyColor) * 150;
 
     // Mobility
     const aiMobility = this.countMobility(game, aiColor);
@@ -328,8 +335,8 @@ export class KingsAscentAI {
     score += (aiMobility - enemyMobility) * 10;
 
     // War Cry bonus
-    if (game.warCryActive[aiColor]) score += 100;
-    if (game.warCryActive[enemyColor]) score -= 100;
+    if (game.warCryActive && game.warCryTurn === aiColor) score += 100;
+    if (game.warCryActive && game.warCryTurn === enemyColor) score -= 100;
 
     return score;
   }
@@ -413,6 +420,86 @@ export class KingsAscentAI {
     }
 
     return piecesNearKing >= 2;
+  }
+  
+  private countThroneControlSimple(board: Square[][], color: PieceColor): number {
+    let controlled = 0;
+    
+    for (const thronePos of THRONE_SQUARES) {
+      const piece = getPieceAt(board, thronePos);
+      if (piece && piece.color === color) {
+        controlled++;
+      } else {
+        const whiteThreat = this.isSquareThreatened(board, thronePos, 'white');
+        const blackThreat = this.isSquareThreatened(board, thronePos, 'black');
+        
+        if (color === 'white' && whiteThreat && !blackThreat) {
+          controlled++;
+        } else if (color === 'black' && blackThreat && !whiteThreat) {
+          controlled++;
+        }
+      }
+    }
+    
+    return controlled;
+  }
+  
+  private isSquareThreatened(board: Square[][], pos: Position, byColor: PieceColor): boolean {
+    const directions = [
+      { row: -1, col: 0 }, { row: 1, col: 0 }, { row: 0, col: -1 }, { row: 0, col: 1 },
+      { row: -1, col: -1 }, { row: -1, col: 1 }, { row: 1, col: -1 }, { row: 1, col: 1 },
+    ];
+    
+    for (const dir of directions) {
+      for (let i = 1; i < BOARD_SIZE; i++) {
+        const checkPos = { row: pos.row + dir.row * i, col: pos.col + dir.col * i };
+        if (!isValidPosition(checkPos)) break;
+        
+        const piece = getPieceAt(board, checkPos);
+        if (piece) {
+          if (piece.color !== byColor) {
+            if (piece.type === 'king') {
+              if (i === 1) return true;
+            } else if (piece.type === 'queen') {
+              return true;
+            } else if (piece.type === 'rook' && (dir.row === 0 || dir.col === 0)) {
+              return true;
+            } else if (piece.type === 'bishop' && dir.row !== 0 && dir.col !== 0) {
+              return true;
+            }
+          }
+          break;
+        }
+      }
+    }
+    
+    const knightMoves = [
+      { row: -2, col: -1 }, { row: -2, col: 1 }, { row: -1, col: -2 }, { row: -1, col: 2 },
+      { row: 1, col: -2 }, { row: 1, col: 2 }, { row: 2, col: -1 }, { row: 2, col: 1 },
+    ];
+    
+    for (const move of knightMoves) {
+      const checkPos = { row: pos.row + move.row, col: pos.col + move.col };
+      const piece = getPieceAt(board, checkPos);
+      if (piece && piece.color !== byColor && piece.type === 'knight') {
+        return true;
+      }
+    }
+    
+    const pawnDir = byColor === 'white' ? 1 : -1;
+    const pawnCaptures = [
+      { row: pos.row + pawnDir, col: pos.col - 1 },
+      { row: pos.row + pawnDir, col: pos.col + 1 },
+    ];
+    
+    for (const capturePos of pawnCaptures) {
+      const piece = getPieceAt(board, capturePos);
+      if (piece && piece.color !== byColor && piece.type === 'pawn') {
+        return true;
+      }
+    }
+    
+    return false;
   }
 }
 

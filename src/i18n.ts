@@ -20,53 +20,73 @@ type PersonalityMap = {
 };
 
 // Complete game rules explanation for AI (in English only for system understanding)
-const KINGS_ASCENT_RULES = `KING'S ASCENT - CHESS VARIANT RULES:
+const KINGS_ASCENT_RULES = `KING'S ASCENT CHESS - TOURNAMENT RULES:
 
 OBJECTIVES (WIN CONDITIONS):
-1. REGICIDE: Capture the enemy King (no check/checkmate rules)
-2. THRONE CONQUEST: Occupy Throne (4 center squares: d4,d5,e4,e5) for 3 consecutive opponent turns
+1. REGICIDE: Capture the enemy King (no check/checkmate - King can be captured like any piece)
+2. THRONE ASCENT: Control the Throne for 2 consecutive turns
+
+THE THRONE:
+The Throne consists of 4 central squares: d4, d5, e4, e5
+To control a throne square:
+- OCCUPATION: Your piece stands on that square
+- OR UNCONTESTED THREAT: Your piece threatens it AND enemy doesn't threaten it
+If BOTH threaten: square is contested, counts for NEITHER player
+
+To control the Throne: control at least 3 of 4 throne squares at end of your turn
+If you control Throne for 2 consecutive turns → YOU WIN
+
+THRONE COUNTER:
+Control Throne end of turn → counter +1 (max 2)
+Control <3 squares end of turn → counter -1 (min 0)
+Does NOT reset automatically
 
 PIECE LEVEL SYSTEM:
-All pieces start at Level 1 (L1). They level up by capturing:
-- Capture 1 piece → Level 2 (L2)
-- Capture 2 pieces → Level 3 (L3, max)
-Piece notation: P=Queen, N=Knight, B=Bishop, R=Rook, P=Pawn, K=King. Color: w=white, b=black. Level: 1/2/3
-Example: "Pw1" = White Queen Level 1, "Nb2" = Black Knight Level 2
+Only 2 levels: Level 1 (L1) and Level 2 (L2)
+A piece levels up when ANY of:
+- Captures an enemy piece
+- Controls a throne square for 2 consecutive turns
+- SUPPORT: Threatens a piece that gets captured by an ally this turn
+Level is gained IMMEDIATELY
 
-LEVEL ABILITIES:
-Pawn L2: Moves like King (1 square any direction)
-Pawn L3: Counter-attacks (retaliates when captured)
-Rook L2: Can move 1 square diagonally
-Rook L3: Immune to Level 1 pieces
-Knight L2: Can slide 1 square after L-jump
-Knight L3: Can make TWO L-jumps in one move
-Bishop L2: Can move 1 square orthogonally
-Bishop L3: Can jump over allied pieces
-Queen L2: Can swap position with adjacent ally
-King L2: Royal Step (2 squares any direction, still captures adjacent)
-King L3: Enhanced Royal Step (3 squares any direction)
+HOW SUPPORT WORKS:
+When a piece threatens an enemy piece, and that enemy piece gets captured by ANOTHER allied piece on the same turn, both pieces level up:
+1. The piece that made the capture levels up (as normal)
+2. The piece that was threatening/defending (supporting) also levels up
+This represents teamwork - you're setting up attacks for your allies!
 
-WAR CRY (King Power):
-Once per game, the King can activate War Cry. For that turn, all adjacent pieces (8 surrounding squares) can move TWICE.
+LEVEL 2 ABILITIES (do NOT replace base moves, are optional):
+Pawn L2 (Royal Guard): Moves 1 square in ANY direction (no backward capture)
+Rook L2 (Bastion): Once per turn, can move 1 square diagonally (cannot capture that turn)
+Knight L2 (Leap): Can make normal L-jump THEN move 1 square orthogonally (2nd doesn't capture)
+Bishop L2 (Passage): Can jump over exactly 1 allied piece during movement (can't capture jumping)
+Queen L2 (Supremacy): If Queen is on throne square, that square counts as 2 for throne control
+King L2 (Royal Presence): ONCE per game, can move 2 squares in straight line (orthogonal or diagonal)
 
-THRONE MECHANICS:
-Throne = 4 central squares (d4, d5, e4, e5 shown as ".." on board)
-To win via Throne: Your King must be in throne area AND survive 3 complete opponent turns without leaving.
-Thr=0/3 means you need 3 more turns. Thr=2/3 means 1 more turn to win.
+WAR CRY:
+Once per game, at START of your turn, if your King is NOT under direct threat
+Effect: All pieces adjacent to King gain +1 orthogonal move (cannot capture with extra)
+LIMITATION: King CANNOT move on the turn War Cry is activated
+
+NO piece:
+- Duplicates
+- Moves twice (unless War Cry)
+- Gains immunity to capture
 
 BOARD NOTATION:
 Files: a-h (left to right from White perspective)
 Ranks: 1-8 (bottom to top)
-Position shown as "rank|pieces" with numbers on left.
+Position: "rank|pieces" with numbers on left
 
 STRATEGY NOTES:
-- Leveling up pieces is crucial - L3 pieces are very powerful
-- Throne conquest is often faster than hunting the King
-- Watch for enemy L3 pieces - they have special abilities
-- Save War Cry for critical moments (escape or decisive attack)`;
+- Throne control is often faster than hunting the King
+- Position pieces to threaten throne squares
+- Set up support attacks - threaten enemy pieces so allies can capture them
+- War Cry is powerful for decisive attacks or escapes
+- Use War Cry wisely - King can't move that turn
+- Defending pieces (threatening enemies) can level up through support`;
 
-export const AI_PERSONALITIES: PersonalityMap = {
-  insecure: {
+export const AI_PERSONALITIES: PersonalityMap = {  insecure: {
     en: {
       name: 'Insecure Apprentice',
       description: 'Timid beginner who doubts himself and makes mistakes',
@@ -231,14 +251,14 @@ export const UI_TEXT = {
     whiteWins: 'White Wins!',
     blackWins: 'Black Wins!',
     draw: 'Draw!',
-    throneConquest: 'Throne Conquest!',
+    throneConquest: 'Throne Ascent!',
     regicide: 'Regicide!',
     objectives: 'Objectives',
     levelSystem: 'Level System',
     kingPowers: 'King Powers',
     pieceLegend: 'Piece Legend',
-    throneDesc: 'Your King must occupy one of the 4 central squares and survive 3 consecutive opponent turns',
-    warCryDesc: 'Once per game, adjacent pieces can move twice',
+    throneDesc: 'Control 3+ of 4 central squares (d4,d5,e4,e5) for 2 consecutive turns. Counters go 0→1→2.',
+    warCryDesc: 'Once/game at start of turn (King not threatened). Allied pieces adjacent to King can SWAP positions with another allied piece within 1 square (King excluded). Swapped pieces cannot capture this turn. King cannot move during War Cry.',
     difficulty: 'Difficulty',
     selectDifficulty: 'Select AI Difficulty',
     language: 'Language',
@@ -262,14 +282,14 @@ export const UI_TEXT = {
     whiteWins: 'Vince il Bianco!',
     blackWins: 'Vince il Nero!',
     draw: 'Patta!',
-    throneConquest: 'Conquista del Trono!',
+    throneConquest: 'Ascesa al Trono!',
     regicide: 'Regicidio!',
     objectives: 'Obiettivi',
     levelSystem: 'Sistema di Livelli',
     kingPowers: 'Poteri del Re',
     pieceLegend: 'Legenda Pezzi',
-    throneDesc: 'Il tuo Re deve occupare una delle 4 case centrali e sopravvivere 3 turni consecutivi dell\'avversario',
-    warCryDesc: 'Una volta per partita, i pezzi adiacenti possono muoversi due volte',
+    throneDesc: 'Controlla 3+ delle 4 case centrali (d4,d5,e4,e5) per 2 turni consecutivi. Contatore: 0→1→2.',
+    warCryDesc: 'Una volta/partita a inizio turno (Re non minacciato). Pezzi alleati adiacenti al Re possono SCAMBIARE posizione con altro pezzo alleato a distanza 1 (Re escluso). Pezzi che scambiano non possono catturare. Re non può muovere durante War Cry.',
     difficulty: 'Difficoltà',
     selectDifficulty: 'Seleziona Difficoltà AI',
     language: 'Lingua',
