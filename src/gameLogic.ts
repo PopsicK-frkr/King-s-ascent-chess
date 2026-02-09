@@ -55,7 +55,7 @@ export function getValidMoves(piece: Piece, board: Square[][], game: Game): Posi
     }
     console.log('✅ Post-swap: Piece', piece.id, 'can move (no captures)');
     // Post-swap: mosse normali MA nessuna cattura
-    const normalMoves = getMovesForPieceType(piece, board);
+    const normalMoves = getMovesForPieceType(piece, board, game);
     const movesWithoutCaptures = normalMoves.filter(move => {
       const targetPiece = getPieceAt(board, move);
       return targetPiece === null; // Solo caselle vuote
@@ -112,7 +112,7 @@ export function getValidMoves(piece: Piece, board: Square[][], game: Game): Posi
     
     // FASE 2: Se ha fatto swap, può fare movimento normale (ma non catturare)
     if (piece.hasSwappedThisTurn && !piece.hasMovedThisTurn) {
-      const normalMoves = getMovesForPieceType(piece, board);
+      const normalMoves = getMovesForPieceType(piece, board, game);
       // Filtra catture: non può catturare dopo swap
       const movesWithoutCaptures = normalMoves.filter(move => {
         const targetPiece = getPieceAt(board, move);
@@ -126,13 +126,13 @@ export function getValidMoves(piece: Piece, board: Square[][], game: Game): Posi
   }
   
   // MOSSE NORMALI (fuori War Cry)
-  return getMovesForPieceType(piece, board);
+  return getMovesForPieceType(piece, board, game);
 }
 
 /**
  * Ottiene le mosse normali per un pezzo basandosi sul tipo
  */
-function getMovesForPieceType(piece: Piece, board: Square[][]): Position[] {
+function getMovesForPieceType(piece: Piece, board: Square[][], game?: Game): Position[] {
   const moves: Position[] = [];
   
   switch (piece.type) {
@@ -163,8 +163,13 @@ function getMovesForPieceType(piece: Piece, board: Square[][]): Position[] {
       break;
     case 'king':
       moves.push(...getKingMoves(piece, board));
+      // Re L2: Presenza Regale (2 caselle) - MUTUALMENTE ESCLUSIVO con War Cry
       if (piece.level >= 2 && !piece.kingL2AbilityUsed) {
-        moves.push(...getKingL2DoubleMove(piece, board));
+        // Se War Cry è stato usato, Re L2 non può usare abilità
+        const warCryUsed = game?.warCryUsed[piece.color] || false;
+        if (!warCryUsed) {
+          moves.push(...getKingL2DoubleMove(piece, board));
+        }
       }
       break;
   }
@@ -311,7 +316,8 @@ function getBishopMoves(piece: Piece, board: Square[][]): Position[] {
           jumped = true;
           continue;
         }
-        if (pieceAt.color !== piece.color) {
+        // Cattura: SOLO se NON ha saltato (regola Alfiere L2)
+        if (pieceAt.color !== piece.color && !jumped) {
           moves.push(pos);
         }
         break;
@@ -368,6 +374,9 @@ function getKingMoves(piece: Piece, board: Square[][]): Position[] {
 
 export function getRookL2DiagonalMoves(piece: Piece, board: Square[][]): Position[] {
   if (piece.type !== 'rook' || piece.level < 2) return [];
+  
+  // Torre L2 può muovere diagonale solo 1 volta per turno
+  if (piece.rookL2DiagonalUsedThisTurn) return [];
   
   const moves: Position[] = [];
   const diagonals = [
@@ -577,6 +586,7 @@ export function checkSupportPromotion(board: Square[][], capturingPiece: Piece, 
           throneConsecutiveTurns: { white: 0, black: 0 },
           throneCounters: { white: 0, black: 0 },
           pieceThroneTurns: {},
+          pieceThroneThreats: {},
           mode: 'pvp',
           playerRole: 'white',
           isBoardFlipped: false,
@@ -662,6 +672,11 @@ export function makeMove(game: Game, from: Position, to: Position): Game {
   piece.position = to;
   piece.hasMoved = true;
   
+  // Marca se Torre L2 ha usato la mossa diagonale
+  if (to.l2AbilityType === 'rook-diagonal') {
+    piece.rookL2DiagonalUsedThisTurn = true;
+  }
+  
   const isEnemyCapture = captured && captured.color !== piece.color;
   
   if (isEnemyCapture) {
@@ -671,6 +686,12 @@ export function makeMove(game: Game, from: Position, to: Position): Game {
     
     if (piece.level === 1) {
       piece.level = 2;
+    }
+    
+    // SUPPORTO: Promuovi pezzi alleati L1 che minacciavano il pezzo catturato
+    const supportedPieces = checkSupportPromotion(newGame.board, piece, to);
+    if (supportedPieces.length > 0) {
+      console.log('🎖️ Support promotions:', supportedPieces.map(p => p.id).join(', '));
     }
   }
   
@@ -708,6 +729,40 @@ export function makeMove(game: Game, from: Position, to: Position): Game {
   
   const previousPlayer = newGame.currentPlayer === 'white' ? 'black' : 'white';
   
+  // 🆕 BUG FIX 3: Promozione L2 per MINACCIA del Trono (>=2 caselle per 2 turni consecutivi)
+  // Controlla tutti i pezzi L1 del giocatore precedente (quello che ha appena mosso)
+  for (let row = 0; row < BOARD_SIZE; row++) {
+    for (let col = 0; col < BOARD_SIZE; col++) {
+      const currentPiece = newGame.board[row][col].piece;
+      if (currentPiece && currentPiece.level === 1 && currentPiece.color === previousPlayer) {
+        // Conta quante caselle Trono minaccia questo pezzo
+        let threatenedThroneSquares = 0;
+        for (const throneSquare of THRONE_SQUARES) {
+          // Verifica se QUESTO specifico pezzo minaccia la casella
+          const pieceMoves = getValidMoves(currentPiece, newGame.board, newGame);
+          if (pieceMoves.some(m => isSamePosition(m, throneSquare))) {
+            threatenedThroneSquares++;
+          }
+        }
+        
+        // Se minaccia almeno 2 caselle Trono
+        if (threatenedThroneSquares >= 2) {
+          const threatTurns = (newGame.pieceThroneThreats[currentPiece.id] || 0) + 1;
+          newGame.pieceThroneThreats[currentPiece.id] = threatTurns;
+          
+          // Promuovi a L2 dopo 2 turni consecutivi
+          if (threatTurns >= 2) {
+            currentPiece.level = 2;
+            console.log(`👑 THRONE THREAT PROMO: ${currentPiece.id} promoted to L2 (threatened ${threatenedThroneSquares} throne squares for ${threatTurns} turns)`);
+          }
+        } else {
+          // Reset counter se non minaccia più >=2 caselle
+          newGame.pieceThroneThreats[currentPiece.id] = 0;
+        }
+      }
+    }
+  }
+  
   // Reset hasSwappedThisTurn e hasMovedThisTurn per tutti i pezzi del nuovo giocatore
   for (let row = 0; row < BOARD_SIZE; row++) {
     for (let col = 0; col < BOARD_SIZE; col++) {
@@ -715,6 +770,7 @@ export function makeMove(game: Game, from: Position, to: Position): Game {
       if (square.piece && square.piece.color === newGame.currentPlayer) {
         square.piece.hasSwappedThisTurn = false;
         square.piece.hasMovedThisTurn = false;
+        square.piece.rookL2DiagonalUsedThisTurn = false;
       }
     }
   }
@@ -866,6 +922,7 @@ export function initializeGame(): Game {
     throneConsecutiveTurns: { white: 0, black: 0 },
     throneCounters: { white: 0, black: 0 },
     pieceThroneTurns: {},
+    pieceThroneThreats: {},
     mode: 'pvp' as const,
     playerRole: 'white' as const,
     isBoardFlipped: false,

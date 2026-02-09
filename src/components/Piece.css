@@ -10,7 +10,7 @@
 }
 
 .symbol {
-  font-size: 5rem;
+  font-size: clamp(3rem, 7vmin, 10rem);
   line-height: 1;
 }
 
@@ -28,10 +28,10 @@
   position: absolute;
   bottom: 4px;
   right: 4px;
-  width: 28px;
-  height: 28px;
+  width: clamp(20px, 3vmin, 36px);
+  height: clamp(20px, 3vmin, 36px);
   border-radius: 50%;
-  font-size: 14px;
+  font-size: clamp(10px, 1.5vmin, 18px);
   font-weight: bold;
   display: flex;
   align-items: center;
@@ -58,13 +58,13 @@
   position: absolute;
   top: 4px;
   left: 4px;
-  font-size: 14px;
+  font-size: clamp(10px, 1.5vmin, 18px);
   font-weight: bold;
   color: #ff6b6b;
   background: rgba(0, 0, 0, 0.8);
   border-radius: 50%;
-  width: 24px;
-  height: 24px;
+  width: clamp(18px, 2.5vmin, 32px);
+  height: clamp(18px, 2.5vmin, 32px);
   display: flex;
   align-items: center;
   justify-content: center;

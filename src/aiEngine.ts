@@ -395,7 +395,30 @@ export class KingsAscentAI {
     const kingRow = king.position.row;
     const kingCol = king.position.col;
 
-    // Check if king is near throne
+    // TACTICAL EVALUATION - Score War Cry value
+    let warCryScore = 0;
+    
+    // 1. King in immediate danger? War Cry can save it! (+100)
+    if (this.isKingThreatened(game.board, king)) {
+      warCryScore += 100;
+    }
+    
+    // 2. Can we capture high-value enemy piece? (+50 per queen, +30 per rook)
+    const adjacentPieces = this.getAdjacentPieces(game.board, king);
+    for (const adjPiece of adjacentPieces) {
+      // Check what this piece can capture after potential swap
+      const movesAfterSwap = getValidMoves(adjPiece, game.board, game);
+      for (const move of movesAfterSwap) {
+        const target = game.board[move.row][move.col].piece;
+        if (target && target.color !== color) {
+          if (target.type === 'queen') warCryScore += 50;
+          if (target.type === 'rook') warCryScore += 30;
+          if (target.type === 'bishop' || target.type === 'knight') warCryScore += 20;
+        }
+      }
+    }
+    
+    // 3. Can we control throne? (+40)
     const thronePositions = [
       { row: 3, col: 3 }, { row: 3, col: 4 },
       { row: 4, col: 3 }, { row: 4, col: 4 },
@@ -403,23 +426,140 @@ export class KingsAscentAI {
     
     for (const throne of thronePositions) {
       const dist = Math.abs(kingRow - throne.row) + Math.abs(kingCol - throne.col);
-      if (dist <= 2) return true;
+      if (dist <= 2) {
+        warCryScore += 40;
+        break;
+      }
     }
-
-    // Count pieces near king
-    let piecesNearKing = 0;
-    for (let row = kingRow - 1; row <= kingRow + 1; row++) {
-      for (let col = kingCol - 1; col <= kingCol + 1; col++) {
-        if (row >= 0 && row < 8 && col >= 0 && col < 8) {
-          const piece = game.board[row][col].piece;
-          if (piece?.color === color && piece.type !== 'king') {
-            piecesNearKing++;
+    
+    // 4. Can we position pieces to threaten enemy king? (+60)
+    const enemyColor = color === 'white' ? 'black' : 'white';
+    const enemyKing = this.findKing(game, enemyColor);
+    if (enemyKing) {
+      for (const adjPiece of adjacentPieces) {
+        const swapTargets = this.getPiecesWithinDistance(game.board, adjPiece.position, 1, color);
+        for (const swapTarget of swapTargets) {
+          // Simulate swap and check if we can threaten enemy king
+          const enemyKingDist = Math.abs(swapTarget.position.row - enemyKing.position.row) + 
+                                Math.abs(swapTarget.position.col - enemyKing.position.col);
+          if (enemyKingDist <= 2) {
+            warCryScore += 60;
           }
         }
       }
     }
-
-    return piecesNearKing >= 2;
+    
+    // 5. Material advantage? Be more aggressive (+20)
+    const materialDiff = this.calculateMaterialDifference(game.board, color);
+    if (materialDiff > 3) {
+      warCryScore += 20;
+    }
+    
+    // Use War Cry if score >= 60 (high tactical value)
+    return warCryScore >= 60;
+  }
+  
+  private isKingThreatened(board: Square[][], king: Piece): boolean {
+    const kingPos = king.position;
+    const enemyColor = king.color === 'white' ? 'black' : 'white';
+    
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const piece = board[row][col].piece;
+        if (piece && piece.color === enemyColor) {
+          const moves = getValidMoves(piece, board, {
+            board,
+            currentPlayer: enemyColor,
+            selectedPiece: null,
+            validMoves: [],
+            gameState: 'playing',
+            moveHistory: [],
+            warCryUsed: { white: false, black: false },
+            warCryActive: false,
+            throneControlledSquares: { white: 0, black: 0 },
+            throneConsecutiveTurns: { white: 0, black: 0 },
+            throneCounters: { white: 0, black: 0 },
+            pieceThroneTurns: {},
+            pieceThroneThreats: {},
+            mode: 'pvp',
+            playerRole: 'white',
+            isBoardFlipped: false,
+            isThinking: false,
+            lastMove: null,
+            difficulty: 'insecure',
+            language: 'en',
+            aiCommentary: ''
+          });
+          if (moves.some(m => m.row === kingPos.row && m.col === kingPos.col)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+  
+  private getAdjacentPieces(board: Square[][], king: Piece): Piece[] {
+    const pieces: Piece[] = [];
+    const kingRow = king.position.row;
+    const kingCol = king.position.col;
+    
+    for (let row = kingRow - 1; row <= kingRow + 1; row++) {
+      for (let col = kingCol - 1; col <= kingCol + 1; col++) {
+        if (row >= 0 && row < 8 && col >= 0 && col < 8) {
+          const piece = board[row][col].piece;
+          if (piece && piece.color === king.color && piece.type !== 'king') {
+            pieces.push(piece);
+          }
+        }
+      }
+    }
+    return pieces;
+  }
+  
+  private getPiecesWithinDistance(board: Square[][], pos: Position, distance: number, color: PieceColor): Piece[] {
+    const pieces: Piece[] = [];
+    for (let row = pos.row - distance; row <= pos.row + distance; row++) {
+      for (let col = pos.col - distance; col <= pos.col + distance; col++) {
+        if (row >= 0 && row < 8 && col >= 0 && col < 8) {
+          const piece = board[row][col].piece;
+          if (piece && piece.color === color) {
+            pieces.push(piece);
+          }
+        }
+      }
+    }
+    return pieces;
+  }
+  
+  private calculateMaterialDifference(board: Square[][], color: PieceColor): number {
+    const values: Record<string, number> = {
+      pawn: 1,
+      knight: 3,
+      bishop: 3,
+      rook: 5,
+      queen: 9,
+      king: 0
+    };
+    
+    let myMaterial = 0;
+    let enemyMaterial = 0;
+    
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const piece = board[row][col].piece;
+        if (piece) {
+          const value = values[piece.type];
+          if (piece.color === color) {
+            myMaterial += value;
+          } else {
+            enemyMaterial += value;
+          }
+        }
+      }
+    }
+    
+    return myMaterial - enemyMaterial;
   }
   
   private countThroneControlSimple(board: Square[][], color: PieceColor): number {

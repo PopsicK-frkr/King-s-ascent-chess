@@ -5,10 +5,11 @@ import CoinFlip from './CoinFlip';
 import { initializeGame, getValidMoves, makeMove, isSamePosition, isThroneSquare, activateWarCry, flipPosition, unflipPosition } from '../gameLogic';
 import { getAIMoveWithOllama } from '../aiService';
 import { UI_TEXT, getDifficultyLabel, DIFFICULTIES, LANGUAGES } from '../i18n';
+import { BOARD_THEMES, getDefaultTheme, type BoardTheme } from '../boardThemes';
 import './Board.css';
 
 type Screen = 'menu' | 'pve-difficulty' | 'eve-difficulty' | 'coinflip' | 'game';
-type Tab = 'modes' | 'info' | 'rules' | 'legend';
+type Tab = 'modes' | 'info' | 'rules' | 'legend' | 'options';
 
 const getAIAvatar = (difficulty: Difficulty): string => {
   switch (difficulty) {
@@ -37,6 +38,8 @@ function Board() {
   const [activeTab, setActiveTab] = useState<Tab>('modes');
   const [infoSubTab, setInfoSubTab] = useState<'rules' | 'legend'>('rules');
   const [showGameInfo, setShowGameInfo] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const [boardTheme, setBoardTheme] = useState<BoardTheme>(getDefaultTheme());
   const [victoryOverlayClosed, setVictoryOverlayClosed] = useState(false);
   const [whiteCommentary, setWhiteCommentary] = useState<string>('');
   const [blackCommentary, setBlackCommentary] = useState<string>('');
@@ -57,6 +60,24 @@ function Board() {
       }
     };
   }, []);
+
+  // Auto-play effect
+  useEffect(() => {
+    let interval: any;
+    if (isReplaying) {
+      interval = setInterval(() => {
+        setReplayMoveIndex(prev => {
+          if (prev < game.moveHistory.length - 1) {
+            return prev + 1;
+          } else {
+            setIsReplaying(false);
+            return prev;
+          }
+        });
+      }, 1000); // 1 secondo per mossa
+    }
+    return () => clearInterval(interval);
+  }, [isReplaying, game.moveHistory.length]);
 
   useEffect(() => {
     if (game.gameState !== 'playing') return;
@@ -90,6 +111,15 @@ function Board() {
             const colorToSet = game.currentPlayer;
             const shouldWarCry = result.useWarCry;
             
+            console.log(`🎭 AI Commentary (${colorToSet}):`, commentaryToSet);
+            
+            // Set commentary in separate state
+            if (colorToSet === 'white') {
+              setWhiteCommentary(commentaryToSet);
+            } else {
+              setBlackCommentary(commentaryToSet);
+            }
+            
             setGame(prevGame => {
               let updatedGame = prevGame;
               if (shouldWarCry) {
@@ -98,7 +128,6 @@ function Board() {
               updatedGame = makeMove(updatedGame, result.from, result.to);
               return { 
                 ...updatedGame, 
-                [colorToSet === 'white' ? 'whiteCommentary' : 'blackCommentary']: commentaryToSet,
                 isThinking: false 
               };
             });
@@ -271,7 +300,7 @@ function Board() {
     setGame(initializeGame());
   }, []);
 
-  const getMoveInfo = (row: number, col: number): { isValidMove: boolean; isL2Move: boolean; isPawnL2Move: boolean; isWarCrySwap: boolean; isSwapWithAlly: boolean } => {
+  const getMoveInfo = (row: number, col: number): { isValidMove: boolean; isL2Move: boolean; isPawnL2Move: boolean; isWarCrySwap: boolean; isSwapWithAlly: boolean; l2AbilityType?: string } => {
     const actualPosition = game.isBoardFlipped 
       ? unflipPosition({ row, col }, true)
       : { row, col };
@@ -290,7 +319,8 @@ function Board() {
       isL2Move: move.isL2Ability === true,
       isPawnL2Move: move.isPawnL2Move === true,
       isWarCrySwap: move.isWarCrySwap === true,
-      isSwapWithAlly: isSwapWithAlly as boolean
+      isSwapWithAlly: isSwapWithAlly as boolean,
+      l2AbilityType: move.l2AbilityType
     };
   };
 
@@ -363,6 +393,9 @@ function Board() {
   const getThroneIndicator = () => {
     const indicators = [];
     
+    // Safety check
+    if (!game || !game.throneControlledSquares) return null;
+
     const whiteProgress = game.throneControlledSquares.white;
     const blackProgress = game.throneControlledSquares.black;
     const whiteConsecutive = game.throneConsecutiveTurns.white;
@@ -371,11 +404,18 @@ function Board() {
     const blackCounter = game.throneCounters.black;
     
     if (whiteProgress >= 3 || whiteConsecutive > 0 || whiteCounter > 0) {
+      // Calcola bonus Regina L2
+      const queenBonus = whiteProgress > 4 ? whiteProgress - 4 : 0;
+      const baseSquares = whiteProgress - queenBonus;
+      
       indicators.push(
         <div key="white" className={`throne-indicator ${whiteConsecutive > 0 ? 'active' : ''}`}>
           <span className="throne-crown-small">👑</span>
           <span className="throne-color">White</span>
-          <span className="throne-squares">{whiteProgress}/4</span>
+          <span className="throne-squares">
+            {baseSquares}/4
+            {queenBonus > 0 && <span className="queen-bonus"> +{queenBonus}♕</span>}
+          </span>
           <span className="throne-progress">({whiteCounter}/2)</span>
           {whiteConsecutive >= 1 && <span className="throne-warning">⚠️</span>}
           {whiteConsecutive >= 2 && <span className="throne-victory">🎉</span>}
@@ -384,11 +424,18 @@ function Board() {
     }
     
     if (blackProgress >= 3 || blackConsecutive > 0 || blackCounter > 0) {
+      // Calcola bonus Regina L2
+      const queenBonus = blackProgress > 4 ? blackProgress - 4 : 0;
+      const baseSquares = blackProgress - queenBonus;
+      
       indicators.push(
         <div key="black" className={`throne-indicator ${blackConsecutive > 0 ? 'active' : ''}`}>
           <span className="throne-crown-small">👑</span>
           <span className="throne-color">Black</span>
-          <span className="throne-squares">{blackProgress}/4</span>
+          <span className="throne-squares">
+            {baseSquares}/4
+            {queenBonus > 0 && <span className="queen-bonus"> +{queenBonus}♕</span>}
+          </span>
           <span className="throne-progress">({blackCounter}/2)</span>
           {blackConsecutive >= 1 && <span className="throne-warning">⚠️</span>}
           {blackConsecutive >= 2 && <span className="throne-victory">🎉</span>}
@@ -401,6 +448,31 @@ function Board() {
         {indicators}
       </div>
     ) : null;
+  };
+
+  const handleReplayBack = () => {
+    if (replayMoveIndex > 0) {
+      setReplayMoveIndex(prev => prev - 1);
+    }
+    if (isReplaying) {
+      setIsReplaying(false);
+      if (replayTimeoutRef.current) {
+        clearTimeout(replayTimeoutRef.current);
+      }
+    }
+  };
+
+  const handleReplayForward = () => {
+    if (replayMoveIndex < (game.moveHistory?.length || 0) - 1) {
+      setReplayMoveIndex(prev => prev + 1);
+    }
+    if (isReplaying) {
+      setIsReplaying(false);
+    }
+  };
+
+  const handleReplayPlay = () => {
+    setIsReplaying(!isReplaying);
   };
 
   // Get current AI info for display
@@ -1039,6 +1111,7 @@ function Board() {
     setIsReplaying(false);
   };
 
+  /*
   const handleReplayBack = () => {
     if (replayMoveIndex > 0) {
       setReplayMoveIndex(prev => prev - 1);
@@ -1052,124 +1125,25 @@ function Board() {
   };
 
   const handleReplayForward = () => {
-    if (replayMoveIndex < game.moveHistory.length) {
+    if (replayMoveIndex < (game.moveHistory?.length || 0) - 1) {
       setReplayMoveIndex(prev => prev + 1);
     }
     if (isReplaying) {
       setIsReplaying(false);
-      if (replayTimeoutRef.current) {
-        clearTimeout(replayTimeoutRef.current);
-      }
     }
   };
 
   const handleReplayPlay = () => {
-    if (isReplaying) {
-      // Pause
-      setIsReplaying(false);
-      if (replayTimeoutRef.current) {
-        clearTimeout(replayTimeoutRef.current);
-      }
-    } else {
-      // Play
-      setIsReplaying(true);
-      
-      const playNext = (index: number) => {
-        if (index <= game.moveHistory.length) {
-          setReplayMoveIndex(index);
-          if (index < game.moveHistory.length) {
-            replayTimeoutRef.current = setTimeout(() => playNext(index + 1), 2000);
-          } else {
-            setIsReplaying(false);
-          }
-        }
-      };
-      
-      if (replayMoveIndex >= game.moveHistory.length) {
-        setReplayMoveIndex(0);
-        replayTimeoutRef.current = setTimeout(() => playNext(1), 2000);
-      } else {
-        replayTimeoutRef.current = setTimeout(() => playNext(replayMoveIndex + 1), 2000);
-      }
-    }
+    setIsReplaying(!isReplaying);
   };
+  */
 
   /*
-  const startReplayOld = () => {
-    setVictoryOverlayClosed(true);
-    setIsReplayMode(true);
-    setReplayIndex(0);
-    setIsPlayingReplay(false);
-  };
-
-  const stopReplay = () => {
+  const exitReplayMode = () => {
     setIsReplayMode(false);
-    setReplayIndex(0);
-    setIsPlayingReplay(false);
-    if (replayTimeoutRef.current) {
-      clearTimeout(replayTimeoutRef.current);
-    }
+    setReplayMoveIndex(0);
+    setIsReplaying(false);
   };
-
-  const handleReplayBack = () => {
-    if (replayIndex > 0) {
-      setReplayIndex(prev => prev - 1);
-    }
-    if (isPlayingReplay) {
-      setIsPlayingReplay(false);
-      if (replayTimeoutRef.current) {
-        clearTimeout(replayTimeoutRef.current);
-      }
-    }
-  };
-
-  const handleReplayForward = () => {
-    if (replayIndex < game.moveHistory.length) {
-      setReplayIndex(prev => prev + 1);
-    }
-    if (isPlayingReplay) {
-      setIsPlayingReplay(false);
-      if (replayTimeoutRef.current) {
-        clearTimeout(replayTimeoutRef.current);
-      }
-    }
-  };
-
-  const handleReplayPlay = () => {
-    if (isPlayingReplay) {
-      setIsPlayingReplay(false);
-      if (replayTimeoutRef.current) {
-        clearTimeout(replayTimeoutRef.current);
-      }
-    } else {
-      setIsPlayingReplay(true);
-      const playNext = (index: number) => {
-        if (index <= game.moveHistory.length) {
-          setReplayIndex(index);
-          if (index < game.moveHistory.length) {
-            replayTimeoutRef.current = setTimeout(() => playNext(index + 1), 2000);
-          } else {
-            setIsPlayingReplay(false);
-          }
-        }
-      };
-      
-      if (replayIndex >= game.moveHistory.length) {
-        setReplayIndex(0);
-        replayTimeoutRef.current = setTimeout(() => playNext(1), 2000);
-      } else {
-        replayTimeoutRef.current = setTimeout(() => playNext(replayIndex + 1), 2000);
-      }
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      if (replayTimeoutRef.current) {
-        clearTimeout(replayTimeoutRef.current);
-      }
-    };
-  }, []);
   */
 
   // Get current board state for replay
@@ -1213,29 +1187,26 @@ function Board() {
             <span className="logo-icon-small">👑</span>
             <span className="game-title-small">{t.title}</span>
           </div>
-          <div className="turn-badge">
-            {getTurnIndicator()}
-          </div>
         </div>
         
-        <button onClick={() => { setActiveTab('rules'); setShowGameInfo(true); }} className="btn-header" title={language === 'it' ? 'Info' : 'Info'}>
-          INFO
-        </button>
-      </div>
-
-        {/* Status Bar - Throne Indicator */}
-        <div className="status-bar">
-          <div className="throne-status">
-            {getThroneIndicator()}
-          </div>
+        <div className="header-right-buttons">
+          <button onClick={() => { setActiveTab('rules'); setShowGameInfo(true); }} className="btn-header" title={language === 'it' ? 'Info' : 'Info'}>
+            INFO
+          </button>
+          <button onClick={() => setShowOptions(true)} className="btn-header" title={language === 'it' ? 'Opzioni' : 'Options'}>
+            {language === 'it' ? 'OPZIONI' : 'OPTIONS'}
+          </button>
         </div>
+      </div>
 
         {/* Main Game Area */}
         <div className="game-main-area">
-          {/* Left Side - AI Avatar */}
-          {game.mode === 'eve' ? (
-            // EvE Mode: Show White AI on the left
-            <div className="ai-panel left-panel">
+          {/* Unified container for board + side panels */}
+          <div className="game-play-container">
+            {/* Left Side - AI Avatar */}
+            {game.mode === 'eve' ? (
+              // EvE Mode: Show White AI on the left
+              <div className="ai-panel left-panel">
               <div className="ai-speech-container">
                 {whiteCommentary && (
                   <div className="ai-speech-bubble">
@@ -1278,75 +1249,138 @@ function Board() {
           {/* Center - Chess Board */}
           <div className="board-area">
             <div className="board-wrapper">
+              
+              {/* FIXED TOP SLOT: Throne Indicators */}
+              <div className="board-top-section">
+                {getThroneIndicator()}
+              </div>
+              
               <div className="board-container">
-                <div className="board">
-                  {(displayGame.isBoardFlipped 
-                    ? [...displayGame.board].reverse()
-                    : displayGame.board
-                  ).map((row, rowIndex) => (
-                    <div key={rowIndex} className="board-row">
-                      {row.map((square, colIndex) => {
-                        const actualRow = displayGame.isBoardFlipped ? 7 - rowIndex : rowIndex;
-                        const moveInfo = getMoveInfo(rowIndex, colIndex);
-                        return (
-                          <Square
-                            key={`${rowIndex}-${colIndex}`}
-                            position={square.position}
-                            piece={square.piece}
-                            isLight={(actualRow + colIndex) % 2 === 0}
-                            isValidMove={isReplayMode ? false : moveInfo.isValidMove}
-                            isL2Move={isReplayMode ? false : moveInfo.isL2Move}
-                            isPawnL2Move={isReplayMode ? false : moveInfo.isPawnL2Move}
-                            isWarCrySwap={isReplayMode ? false : moveInfo.isWarCrySwap}
-                            isSwapWithAlly={isReplayMode ? false : moveInfo.isSwapWithAlly}
-                            isSelected={isReplayMode ? false : isSelected(rowIndex, colIndex)}
-                            isThrone={isThroneSquare(square.position)}
-                            throneClass={isReplayMode ? '' : getThroneClass(rowIndex, colIndex)}
-                            lastMovePosition={isReplayMode ? null : isLastMove(rowIndex, colIndex)}
-                            isWarCryActive={isReplayMode ? false : isPieceUnderWarCry(square.piece)}
-                            onClick={isReplayMode ? () => {} : () => handleSquareClick(rowIndex, colIndex)}
-                          />
-                        );
-                      })}
+                {/* Coordinate superiori (a-h) */}
+                <div className="board-coordinates-top">
+                  {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((letter, index) => (
+                    <div key={letter} className="coordinate-label">
+                      {game.isBoardFlipped ? ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'][index] : letter}
                     </div>
                   ))}
                 </div>
-                <div className="throne-crown">👑</div>
+                
+                <div className="board-with-coords">
+                  {/* Coordinate sinistra (8-1) */}
+                  <div className="board-coordinates-left">
+                    {[8, 7, 6, 5, 4, 3, 2, 1].map((num, index) => (
+                      <div key={num} className="coordinate-label">
+                        {game.isBoardFlipped ? [1, 2, 3, 4, 5, 6, 7, 8][index] : num}
+                      </div>
+                    ))}
+                  </div>
+                  
+                  {/* Scacchiera */}
+                  <div className="board">
+                    {(displayGame.isBoardFlipped 
+                      ? [...displayGame.board].reverse()
+                      : displayGame.board
+                    ).map((row, rowIndex) => (
+                      <div key={rowIndex} className="board-row">
+                        {row.map((square, colIndex) => {
+                          const actualRow = displayGame.isBoardFlipped ? 7 - rowIndex : rowIndex;
+                          const moveInfo = getMoveInfo(rowIndex, colIndex);
+                          return (
+                            <Square
+                              key={`${rowIndex}-${colIndex}`}
+                              position={square.position}
+                              piece={square.piece}
+                              isLight={(actualRow + colIndex) % 2 === 0}
+                              isValidMove={isReplayMode ? false : moveInfo.isValidMove}
+                              isL2Move={isReplayMode ? false : moveInfo.isL2Move}
+                              isPawnL2Move={isReplayMode ? false : moveInfo.isPawnL2Move}
+                              isWarCrySwap={isReplayMode ? false : moveInfo.isWarCrySwap}
+                              isSwapWithAlly={isReplayMode ? false : moveInfo.isSwapWithAlly}
+                              l2AbilityType={isReplayMode ? undefined : moveInfo.l2AbilityType}
+                              isSelected={isReplayMode ? false : isSelected(rowIndex, colIndex)}
+                              isThrone={isThroneSquare(square.position)}
+                              throneClass={isReplayMode ? '' : getThroneClass(rowIndex, colIndex)}
+                              lastMovePosition={isReplayMode ? null : isLastMove(rowIndex, colIndex)}
+                              isWarCryActive={isReplayMode ? false : isPieceUnderWarCry(square.piece)}
+                              onClick={isReplayMode ? () => {} : () => handleSquareClick(rowIndex, colIndex)}
+                              lightColor={boardTheme.lightSquare}
+                              darkColor={boardTheme.darkSquare}
+                              selectedColor={boardTheme.selectedSquare}
+                              selectedBorder={boardTheme.selectedBorder}
+                              throneGlow={boardTheme.throneGlow}
+                              throneBorder={boardTheme.throneBorder}
+                            />
+                          );
+                        })}
+                      </div>
+                    ))}
+                    <div className="throne-crown">👑</div>
+                  </div>
+                  
+                  {/* Coordinate destra (8-1) */}
+                  <div className="board-coordinates-right">
+                    {[8, 7, 6, 5, 4, 3, 2, 1].map((num, index) => (
+                      <div key={num} className="coordinate-label">
+                        {game.isBoardFlipped ? [1, 2, 3, 4, 5, 6, 7, 8][index] : num}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                
+                {/* Coordinate inferiori (a-h) */}
+                <div className="board-coordinates-bottom">
+                  {['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((letter, index) => (
+                    <div key={letter} className="coordinate-label">
+                      {game.isBoardFlipped ? ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'][index] : letter}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              
+              {/* FIXED BOTTOM SLOT: Replay Controls */}
+              <div className="board-bottom-section">
+                {isReplayMode ? (
+                  <div className="replay-controls-below-board professional">
+                    <span className="replay-label">REPLAY CONTROL</span>
+                    <div className="replay-actions">
+                      <button 
+                        onClick={handleReplayBack}
+                        className="replay-btn-small"
+                        disabled={replayMoveIndex <= 0}
+                        title={language === 'it' ? 'Indietro' : 'Back'}
+                      >
+                        ⏪
+                      </button>
+                      <button 
+                        onClick={handleReplayPlay}
+                        className="replay-btn-small play-pause"
+                        title={isReplaying ? (language === 'it' ? 'Pausa' : 'Pause') : (language === 'it' ? 'Riproduci' : 'Play')}
+                      >
+                        {isReplaying ? '⏸' : '▶'}
+                      </button>
+                      <button 
+                        onClick={handleReplayForward}
+                        className="replay-btn-small"
+                        disabled={replayMoveIndex >= (game?.moveHistory?.length || 0) - 1}
+                        title={language === 'it' ? 'Avanti' : 'Forward'}
+                      >
+                        ⏩
+                      </button>
+                    </div>
+                    <span className="replay-info">
+                      {language === 'it' ? 'Mossa' : 'Move'}: {Math.floor(replayMoveIndex / 2) + 1}/{Math.ceil((game?.moveHistory?.length || 0) / 2)}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="turn-badge-bottom">
+                    {getTurnIndicator()}
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Replay Controls - Positioned below the board */}
-          {isReplayMode && (
-            <div className="replay-controls-below-board">
-              <button 
-                onClick={handleReplayBack}
-                className="replay-btn-small"
-                disabled={replayMoveIndex <= 0}
-                title={language === 'it' ? 'Indietro' : 'Back'}
-              >
-                <span className="replay-icon">⏮️</span>
-              </button>
-              <button 
-                onClick={handleReplayPlay}
-                className={`replay-btn-small ${isReplaying ? 'active' : ''}`}
-                title={isReplaying ? (language === 'it' ? 'Pausa' : 'Pause') : (language === 'it' ? 'Play' : 'Play')}
-              >
-                <span className="replay-icon">{isReplaying ? '⏸️' : '▶️'}</span>
-              </button>
-              <button 
-                onClick={handleReplayForward}
-                className="replay-btn-small"
-                disabled={replayMoveIndex >= game.moveHistory.length}
-                title={language === 'it' ? 'Avanti' : 'Forward'}
-              >
-                <span className="replay-icon">⏭️</span>
-              </button>
-              <span className="replay-text">
-                {replayMoveIndex} / {game.moveHistory.length}
-              </span>
-            </div>
-          )}
+          {/* Right Side - Black AI (EvE) or War Cry (PvP/PvE) */}
 
           {/* Right Side - Black AI (EvE) or War Cry (PvP/PvE) */}
         {game.mode === 'eve' ? (
@@ -1386,6 +1420,7 @@ function Board() {
             <p className="war-cry-desc">{t.warCryDesc}</p>
           </div>
         )}
+          </div> {/* End game-play-container */}
       </div>
       
       {/* Game Info Modal */}
@@ -1780,6 +1815,58 @@ function Board() {
                     <span>{t.mainMenu}</span>
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Options Modal */}
+      {showOptions && (
+        <div className="modal-overlay" onClick={() => setShowOptions(false)}>
+          <div className="modal-card options-modal-content" onClick={(e) => e.stopPropagation()}>
+            <button 
+              onClick={() => setShowOptions(false)} 
+              className="btn-close-simple"
+              title={language === 'it' ? 'Chiudi' : 'Close'}
+            >
+              CLOSE
+            </button>
+            <div className="info-section-header">
+              <h2>{language === 'it' ? 'Opzioni' : 'Options'}</h2>
+            </div>
+            
+            {/* Board Theme Selector */}
+            <div className="options-section">
+              <h3 className="options-section-title">
+                {language === 'it' ? '🎨 Tema Scacchiera' : '🎨 Board Theme'}
+              </h3>
+              <div className="theme-grid">
+                {BOARD_THEMES.map(theme => (
+                  <button
+                    key={theme.id}
+                    onClick={() => setBoardTheme(theme)}
+                    className={`theme-option ${boardTheme.id === theme.id ? 'active' : ''}`}
+                    title={language === 'it' ? theme.nameIt : theme.name}
+                  >
+                    <div className="theme-preview">
+                      <div 
+                        className="theme-square light"
+                        style={{ backgroundColor: theme.lightSquare }}
+                      />
+                      <div 
+                        className="theme-square dark"
+                        style={{ backgroundColor: theme.darkSquare }}
+                      />
+                    </div>
+                    <span className="theme-name">
+                      {language === 'it' ? theme.nameIt : theme.name}
+                    </span>
+                    {boardTheme.id === theme.id && (
+                      <span className="theme-check">✓</span>
+                    )}
+                  </button>
+                ))}
               </div>
             </div>
           </div>

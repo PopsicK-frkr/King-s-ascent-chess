@@ -27,6 +27,7 @@ export interface Piece {
   throneControlTurns?: number;
   hasSwappedThisTurn?: boolean;  // Traccia se ha fatto uno swap War Cry in questo turno
   hasMovedThisTurn?: boolean;     // Traccia se ha fatto un movimento in questo turno
+  rookL2DiagonalUsedThisTurn?: boolean;  // Torre L2 può muovere diagonale 1 volta/turno
 }
 
 export interface Square {
@@ -55,6 +56,7 @@ export interface Game {
   throneConsecutiveTurns: { white: number; black: number };
   throneCounters: { white: number; black: number };
   pieceThroneTurns: Record<string, number>;
+  pieceThroneThreats: Record<string, number>;  // Traccia quanti turni consecutivi ogni pezzo minaccia >=2 caselle Trono
   mode: GameMode;
   playerRole: PlayerRole;
   isBoardFlipped: boolean;

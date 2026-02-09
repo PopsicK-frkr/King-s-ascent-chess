@@ -1,0 +1,32 @@
+.scale-outer-container {
+  width: 100vw;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  background-color: #000; /* Letterboxing color */
+  overflow: hidden; /* No scrollbars ever */
+  z-index: 9999;
+  
+  /* Robust Flexbox Centering */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.scale-inner-container {
+  /* Size is fixed 1920x1080 regardless of screen */
+  width: 1920px;
+  height: 1080px;
+  position: relative; /* Stays in normal flow */
+  
+  /* Scale from center outwards */
+  transform-origin: center center;
+  
+  /* Prevent flexbox from squishing it */
+  flex-shrink: 0;
+  
+  /* Visual separation */
+  box-shadow: 0 0 100px rgba(0,0,0,0.9);
+  background-color: #1a1a2e;
+}
