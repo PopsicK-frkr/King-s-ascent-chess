@@ -1340,31 +1340,3 @@ export function getLossPhrase(difficulty: Difficulty, language: Language): strin
   const phrases = PHRASES[difficulty][language].loss;
   return phrases[Math.floor(Math.random() * phrases.length)];
 }
-
-// Simple War Cry decision based on game state
-export function shouldUseWarCry(game: Game): boolean {
-  const aiColor = game.currentPlayer;
-  if (game.warCryUsed[aiColor]) return false;
-  
-  // Count pieces near king
-  const king = game.board.flat().find(s => s.piece?.type === 'king' && s.piece.color === aiColor)?.piece;
-  if (!king) return false;
-  
-  let piecesNearKing = 0;
-  for (let row = king.position.row - 1; row <= king.position.row + 1; row++) {
-    for (let col = king.position.col - 1; col <= king.position.col + 1; col++) {
-      if (row >= 0 && row < 8 && col >= 0 && col < 8) {
-        const piece = game.board[row][col].piece;
-        if (piece && piece.color === aiColor && piece.type !== 'king') {
-          piecesNearKing++;
-        }
-      }
-    }
-  }
-  
-  // Use War Cry if king is near throne or has support
-  if (isThroneSquare(king.position)) return true;
-  if (piecesNearKing >= 2) return true;
-  
-  return false;
-}

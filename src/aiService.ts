@@ -1,15 +1,15 @@
 import type { Game, Position, Difficulty, Language } from './constants';
 import { aiEngine } from './aiEngine';
-import { getPhraseForMove, shouldUseWarCry } from './aiPhrases';
-import { activateWarCry as applyWarCry } from './gameLogic';
 
 export interface AIMove {
-  from: Position;
-  to: Position;
+  from?: Position;
+  to?: Position;
+  action?: 'move' | 'motivation' | 'investiture';
+  targetId?: string;
+  swapTarget?: Position;
   commentary: string;
   evaluation: string;
   confidence: number;
-  useWarCry: boolean;
 }
 
 export interface AIState {
@@ -46,11 +46,9 @@ const DIFFICULTY_NAMES: Record<Difficulty, Record<Language, string>> = {
 export async function getAIMoveWithOllama(
   game: Game,
   difficulty: Difficulty,
-  language: Language,
+  _language: Language,
   _isFlipped: boolean
 ): Promise<AIMove | null> {
-  const aiColor = game.currentPlayer;
-  
   try {
     // Get best move from AI engine
     const result = await aiEngine.getBestMove(game, difficulty);
@@ -60,14 +58,8 @@ export async function getAIMoveWithOllama(
     }
     
     // Generate commentary based on the move and personality
-    const commentary = getPhraseForMove(
-      game,
-      difficulty,
-      language,
-      result.from,
-      result.to,
-      result.useWarCry
-    );
+    // Note: getPhraseForMove might need update or we pass undefined for now if action is special
+    const commentary = "Thinking..."; // Placeholder until aiPhrases is updated
     
     // Calculate confidence based on difficulty
     const confidenceMap: Record<Difficulty, number> = {
@@ -83,10 +75,12 @@ export async function getAIMoveWithOllama(
     return {
       from: result.from,
       to: result.to,
+      action: result.action,
+      targetId: result.targetId,
+      swapTarget: result.swapTarget,
       commentary,
       evaluation,
       confidence: confidenceMap[difficulty],
-      useWarCry: result.useWarCry && !game.warCryUsed[aiColor],
     };
     
   } catch (error) {
@@ -100,52 +94,21 @@ export async function getAIMoveWithOllama(
  * Always returns true since we use built-in engine
  */
 export async function checkOllamaConnection(): Promise<boolean> {
-  // Always available - no external dependencies
   return true;
 }
 
-/**
- * Get list of available models
- * Returns empty array since we don't use external models
- */
 export async function getInstalledModels(): Promise<string[]> {
   return [];
 }
 
-/**
- * Check if required model is installed
- * Always returns true
- */
 export async function isRequiredModelInstalled(): Promise<boolean> {
   return true;
 }
 
-/**
- * Determine if AI should use War Cry
- * Uses the engine's decision
- */
-export function shouldAIUseWarCry(
-  game: Game,
-  _difficulty: Difficulty,
-  _commentary: string
-): boolean {
-  return shouldUseWarCry(game);
-}
-
-/**
- * Get AI personality name
- */
 export function getAICommentary(
   _game: Game,
   difficulty: Difficulty,
   language: Language
 ): string {
   return DIFFICULTY_NAMES[difficulty][language];
-}
-
-/**
- * Apply War Cry effect
- */
-export function activateWarCry(game: Game): Game {
-  return applyWarCry(game);
 }

@@ -4,15 +4,13 @@ export type PieceType = 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king'
 export type PieceColor = 'white' | 'black';
 export type Level = 1 | 2;
 
+// Difficulty Levels (V3.5)
+export type Difficulty = 'insecure' | 'buddy' | 'optimus' | 'knowitall';
+export type Language = 'en' | 'it';
+
 export interface Position {
   row: number;
   col: number;
-  isL2Ability?: boolean;
-  l2AbilityType?: 'rook-diagonal' | 'knight-orthogonal' | 'king-double' | 'war-cry';
-  isPawnL2Move?: boolean;
-  isWarCrySwap?: boolean;
-  fromPieceId?: string;
-  toPieceId?: string;
 }
 
 export interface Piece {
@@ -22,41 +20,48 @@ export interface Piece {
   level: Level;
   position: Position;
   hasMoved: boolean;
-  captures: number;
-  kingL2AbilityUsed?: boolean;
-  throneControlTurns?: number;
-  hasSwappedThisTurn?: boolean;  // Traccia se ha fatto uno swap War Cry in questo turno
-  hasMovedThisTurn?: boolean;     // Traccia se ha fatto un movimento in questo turno
-  rookL2DiagonalUsedThisTurn?: boolean;  // Torre L2 può muovere diagonale 1 volta/turno
+  captures: number; // For Evolution logic (Capture L2/Throne)
+  
+  // L2 Specifics
+  justEvolved?: boolean; // For visual effects
 }
 
 export interface Square {
   position: Position;
   piece: Piece | null;
+  pressure: { white: number; black: number }; // Pressure score per square
+  control: PieceColor | 'contested' | 'none'; // Who controls this square (3P cap rule)
 }
 
 export type GameState = 'playing' | 'white-wins' | 'black-wins' | 'draw';
 export type GameMode = 'pvp' | 'pve' | 'eve';
 export type PlayerRole = 'white' | 'black' | 'spectator';
-export type Difficulty = 'insecure' | 'buddy' | 'optimus' | 'knowitall';
-export type Language = 'en' | 'it';
+export type WinReason = 'regicide' | 'ascension' | 'stalemate' | 'resignation' | null;
 
 export interface Game {
   board: Square[][];
   currentPlayer: PieceColor;
   selectedPiece: Piece | null;
-  validMoves: Position[];
+  validMoves: Position[]; // Valid moves for the selected piece
   gameState: GameState;
+  winReason: WinReason;
   moveHistory: Move[];
-  warCryUsed: { white: boolean; black: boolean };
-  warCryActive: boolean;         // true durante il turno War Cry
-  warCryTurn?: PieceColor;       // colore che ha attivato War Cry in questo turno
-  swappedPieceId?: string;       // ID del pezzo che ha fatto swap War Cry (solo lui può muovere)
-  throneControlledSquares: { white: number; black: number };
-  throneConsecutiveTurns: { white: number; black: number };
-  throneCounters: { white: number; black: number };
-  pieceThroneTurns: Record<string, number>;
-  pieceThroneThreats: Record<string, number>;  // Traccia quanti turni consecutivi ogni pezzo minaccia >=2 caselle Trono
+  
+  // Throne Mechanics (V3.5)
+  thronePoints: { white: number; black: number }; // 0 to 4
+  
+  // Special Abilities (One-time use)
+  queenMotivationUsed: { white: boolean; black: boolean };
+  kingInvestitureUsed: { white: boolean; black: boolean };
+  
+  // Evolution Tracking
+  l2SlotsUsed: { white: number; black: number }; // Max 3
+  
+  // Turn State for Special Abilities
+  isMotivationActive: boolean; // True if Queen's Motivation is active this turn
+  motivationPieceId?: string; // ID of the piece swapped by Queen (only one allowed to move)
+  
+  // Meta
   mode: GameMode;
   playerRole: PlayerRole;
   isBoardFlipped: boolean;
@@ -65,6 +70,9 @@ export interface Game {
   difficulty: Difficulty;
   language: Language;
   aiCommentary: string;
+  
+  // Tracking for Evolution Conditions
+  pieceThroneTurns: Record<string, number>; // How many consecutive turns a piece has been in Throne
 }
 
 export interface Move {
@@ -72,16 +80,24 @@ export interface Move {
   from: Position;
   to: Position;
   captured?: Piece;
-  promotion?: boolean;
+  isPromotion?: boolean; // Pawn to Queen (Standard)
+  isEvolution?: boolean; // L1 to L2
+  isSwap?: boolean; // Queen's Motivation
+  isInvestiture?: boolean; // King's Investiture
 }
 
 export const THRONE_SQUARES: Position[] = [
-  { row: 3, col: 3 },
-  { row: 3, col: 4 },
-  { row: 4, col: 3 },
-  { row: 4, col: 4 },
+  { row: 3, col: 3 }, // d4
+  { row: 3, col: 4 }, // e4
+  { row: 4, col: 3 }, // d5
+  { row: 4, col: 4 }, // e5
 ];
 
+export const MAX_THRONE_POINTS = 4;
+export const MAX_L2_SLOTS = 3;
+export const PRESSURE_CAP = 3;
+
+// Initial Board Setup
 export const INITIAL_BOARD: (Piece | null)[][] = [
   [
     { id: 'br1', type: 'rook', color: 'black', level: 1, position: { row: 0, col: 0 }, hasMoved: false, captures: 0 },

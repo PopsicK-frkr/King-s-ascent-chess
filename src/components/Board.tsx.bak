@@ -1,0 +1,616 @@
+import { useState, useCallback, useEffect, useRef } from 'react';
+import type { Position, GameMode, Difficulty, Language } from '../constants';
+import Square from './Square';
+import CoinFlip from './CoinFlip';
+import { 
+  initializeGame, 
+  getValidMoves, 
+  makeMove, 
+  isSamePosition, 
+  isThroneSquare, 
+  unflipPosition,
+  activateQueenMotivation,
+  activateKingInvestiture,
+  executeSwap
+} from '../gameLogic';
+import { getAIMoveWithOllama } from '../aiService';
+import { UI_TEXT, getDifficultyLabel, DIFFICULTIES, LANGUAGES } from '../i18n';
+import { BOARD_THEMES, getDefaultTheme, type BoardTheme } from '../boardThemes';
+import './Board.css';
+
+type Screen = 'menu' | 'pve-difficulty' | 'eve-difficulty' | 'coinflip' | 'game';
+type Tab = 'modes' | 'info' | 'rules' | 'legend' | 'options';
+
+const getAIAvatar = (difficulty: Difficulty): string => {
+  switch (difficulty) {
+    case 'insecure': return '😰';
+    case 'buddy': return '😎';
+    case 'optimus': return '🤖';
+    case 'knowitall': return '😏';
+    default: return '🤖';
+  }
+};
+
+function Board() {
+  const [screen, setScreen] = useState<Screen>('menu');
+  const [lastGameMode, setLastGameMode] = useState<GameMode>('pvp');
+  const [, setGameMode] = useState<GameMode>('pvp');
+  const [game, setGame] = useState(() => initializeGame());
+  const [language, setLanguage] = useState<Language>('en');
+  const [difficulty, setDifficulty] = useState<Difficulty>('insecure');
+  const [difficultyWhite, setDifficultyWhite] = useState<Difficulty>('insecure');
+  const [difficultyBlack, setDifficultyBlack] = useState<Difficulty>('optimus');
+  const [activeTab, setActiveTab] = useState<Tab>('modes');
+  const [showGameInfo, setShowGameInfo] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const [boardTheme, setBoardTheme] = useState<BoardTheme>(getDefaultTheme());
+  const [victoryOverlayClosed, setVictoryOverlayClosed] = useState(false);
+  const [whiteCommentary, setWhiteCommentary] = useState<string>('');
+  const [blackCommentary, setBlackCommentary] = useState<string>('');
+  const [isReplayMode, setIsReplayMode] = useState(false);
+  const [replayMoveIndex, setReplayMoveIndex] = useState(0);
+  const [isReplaying, setIsReplaying] = useState(false);
+  const replayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const aiTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const t = UI_TEXT[language];
+
+  useEffect(() => {
+    return () => {
+      if (aiTimeoutRef.current) clearTimeout(aiTimeoutRef.current);
+      if (replayTimeoutRef.current) clearTimeout(replayTimeoutRef.current);
+    };
+  }, []);
+
+  // Auto-play effect
+  useEffect(() => {
+    let interval: any;
+    if (isReplaying) {
+      interval = setInterval(() => {
+        setReplayMoveIndex(prev => {
+          if (prev < game.moveHistory.length - 1) {
+            return prev + 1;
+          } else {
+            setIsReplaying(false);
+            return prev;
+          }
+        });
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isReplaying, game.moveHistory.length]);
+
+  // AI Logic
+  useEffect(() => {
+    if (game.gameState !== 'playing') return;
+    
+    const isAITurn = 
+      (game.mode === 'pve' && game.playerRole !== 'spectator' && game.currentPlayer !== game.playerRole) ||
+      (game.mode === 'eve');
+    
+    if (isAITurn && !game.isThinking) {
+      setGame(prev => ({ ...prev, isThinking: true }));
+      if (game.currentPlayer === 'white') setWhiteCommentary('');
+      else setBlackCommentary('');
+      
+      const currentDifficulty = game.mode === 'eve' 
+        ? (game.currentPlayer === 'white' ? difficultyWhite : difficultyBlack)
+        : difficulty;
+      
+      const baseDelay = 800 + Math.random() * 1200;
+      const extraAIDelay = game.mode === 'eve' ? 500 : 0;
+      const totalDelay = baseDelay + extraAIDelay;
+      
+      aiTimeoutRef.current = setTimeout(() => {
+        getAIMoveWithOllama(game, currentDifficulty, language, game.isBoardFlipped).then((result) => {
+          if (result) {
+            setGame(prevGame => {
+                let nextGame = prevGame;
+                
+                if (result.action === 'investiture' && result.targetId) {
+                    nextGame = activateKingInvestiture(nextGame, result.targetId);
+                } else if (result.action === 'motivation' && result.from && result.swapTarget) {
+                    nextGame = activateQueenMotivation(nextGame);
+                    nextGame = executeSwap(nextGame, result.from, result.swapTarget);
+                } else if (result.from && result.to) {
+                    nextGame = makeMove(nextGame, result.from, result.to);
+                }
+                
+                const commentaryToSet = result.commentary;
+                if (result.commentary) {
+                    if (prevGame.currentPlayer === 'white') setWhiteCommentary(commentaryToSet || '');
+                    else setBlackCommentary(commentaryToSet || '');
+                }
+
+                return { ...nextGame, isThinking: false };
+            });
+          } else {
+            setGame(prev => ({ ...prev, isThinking: false }));
+          }
+        }).catch((error) => {
+          console.error('AI move error:', error);
+          setGame(prev => ({ ...prev, isThinking: false }));
+        });
+      }, totalDelay);
+    }
+  }, [game, difficulty, difficultyWhite, difficultyBlack, language]);
+
+  const startGame = useCallback((mode: GameMode) => {
+    setVictoryOverlayClosed(false);
+    setGameMode(mode);
+    setLastGameMode(mode);
+    if (mode === 'pve') {
+      setScreen('pve-difficulty');
+    } else if (mode === 'eve') {
+      setScreen('eve-difficulty');
+    } else {
+      const newGame = initializeGame();
+      newGame.mode = mode;
+      newGame.playerRole = 'white';
+      newGame.language = language;
+      setGame(newGame);
+      setScreen('game');
+    }
+  }, [language]);
+
+  const startPvE = useCallback(() => {
+    setVictoryOverlayClosed(false);
+    setGameMode('pve');
+    setLastGameMode('pve');
+    setScreen('coinflip');
+  }, []);
+
+  const startEvE = useCallback(() => {
+    setVictoryOverlayClosed(false);
+    setGameMode('eve');
+    setLastGameMode('eve');
+    const newGame = initializeGame();
+    newGame.mode = 'eve';
+    newGame.playerRole = 'spectator';
+    newGame.language = language;
+    setGame(newGame);
+    setScreen('game');
+  }, [language]);
+
+  const restartGame = useCallback(() => {
+    setVictoryOverlayClosed(false);
+    setIsReplayMode(false);
+    if (aiTimeoutRef.current) clearTimeout(aiTimeoutRef.current);
+    setWhiteCommentary('');
+    setBlackCommentary('');
+    
+    if (lastGameMode === 'pve') {
+      setScreen('pve-difficulty');
+    } else if (lastGameMode === 'eve') {
+      setScreen('eve-difficulty');
+    } else {
+      const newGame = initializeGame();
+      newGame.mode = lastGameMode;
+      newGame.playerRole = 'white';
+      newGame.language = language;
+      setGame(newGame);
+      setScreen('game');
+    }
+  }, [lastGameMode, language]);
+
+  const handleCoinFlipComplete = useCallback((result: 'heads' | 'tails') => {
+    const newGame = initializeGame();
+    newGame.mode = 'pve';
+    newGame.difficulty = difficulty;
+    newGame.language = language;
+    
+    if (result === 'heads') {
+      newGame.playerRole = 'white';
+      newGame.isBoardFlipped = false;
+    } else {
+      newGame.playerRole = 'black';
+      newGame.isBoardFlipped = true;
+    }
+    
+    setGame(newGame);
+    setScreen('game');
+  }, [difficulty, language]);
+
+  const handleSquareClick = useCallback((row: number, col: number) => {
+    if (game.gameState !== 'playing') return;
+    if (game.mode === 'pve' && game.currentPlayer !== game.playerRole) return;
+    if (game.mode === 'eve') return;
+    
+    const actualPosition: Position = game.isBoardFlipped 
+      ? unflipPosition({ row, col }, true)
+      : { row, col };
+    
+    const piece = game.board[actualPosition.row][actualPosition.col].piece;
+
+    if (game.selectedPiece) {
+      const validMove = game.validMoves.find(move => isSamePosition(move, actualPosition));
+      
+      if (validMove) {
+        const targetSquare = game.board[actualPosition.row][actualPosition.col];
+        if (game.isMotivationActive && targetSquare.piece && targetSquare.piece.color === game.selectedPiece.color) {
+            let newGame = executeSwap(game, game.selectedPiece.position, actualPosition);
+            setGame(newGame);
+        } else {
+            const newGame = makeMove(game, game.selectedPiece.position, validMove);
+            setGame(newGame);
+        }
+        return;
+      }
+    }
+
+    if (piece && piece.color === game.currentPlayer) {
+      if (game.isMotivationActive) {
+          if (game.motivationPieceId) {
+              if (piece.id !== game.motivationPieceId) return; 
+          }
+      }
+
+      const validMoves = getValidMoves(piece, game);
+      setGame(prev => ({
+        ...prev,
+        selectedPiece: piece,
+        validMoves,
+      }));
+    } else {
+      setGame(prev => ({
+        ...prev,
+        selectedPiece: null,
+        validMoves: [],
+      }));
+    }
+  }, [game]);
+
+  const handleQueenAbility = useCallback(() => {
+     if (game.queenMotivationUsed[game.currentPlayer]) return;
+     const newGame = activateQueenMotivation(game);
+     setGame(newGame);
+  }, [game]);
+
+  const getGameAtMove = (moveIndex: number) => {
+    if (moveIndex <= 0 || game.moveHistory.length === 0) {
+      return game; 
+    }
+    return game; 
+  };
+
+  const handleReplayBack = () => {
+    if (replayMoveIndex > 0) setReplayMoveIndex(prev => prev - 1);
+    if (isReplaying) setIsReplaying(false);
+  };
+
+  const handleReplayForward = () => {
+    if (replayMoveIndex < (game?.moveHistory?.length || 0) - 1) setReplayMoveIndex(prev => prev + 1);
+    if (isReplaying) setIsReplaying(false);
+  };
+
+  const handleReplayPlay = () => setIsReplaying(!isReplaying);
+
+  const getTurnIndicator = () => {
+    const currentPlayer = game.currentPlayer;
+    return `${currentPlayer === 'white' ? '⚪' : '⚫'} ${t.yourTurn}`;
+  };
+
+  const getThroneBar = () => {
+    if (!game) return null;
+    const whitePT = game.thronePoints.white;
+    const blackPT = game.thronePoints.black;
+    
+    return (
+      <div className="throne-bar-container">
+        <div className="throne-score white">
+           <span>⚪</span>
+           {[...Array(4)].map((_, i) => (
+             <div key={`w${i}`} className={`pt-dot ${i < whitePT ? 'filled' : ''}`} />
+           ))}
+        </div>
+        <div className="throne-crown-icon">👑</div>
+        <div className="throne-score black">
+           {[...Array(4)].map((_, i) => (
+             <div key={`b${i}`} className={`pt-dot ${i < blackPT ? 'filled' : ''}`} />
+           ))}
+           <span>⚫</span>
+        </div>
+      </div>
+    );
+  };
+
+  if (screen === 'menu') {
+    return (
+        <div className="game-container menu-screen">
+          <div className="menu-header">
+            <h1 className="game-title">{t.title}</h1>
+            <select value={language} onChange={(e) => setLanguage(e.target.value as Language)} className="lang-select">
+                {LANGUAGES.map(l => <option key={l} value={l}>{l === 'en' ? '🇬🇧' : '🇮🇹'}</option>)}
+            </select>
+          </div>
+          <div className="game-modes-section">
+            <button onClick={() => startGame('pvp')} className="mode-card">
+              <h3>{t.pvp}</h3>
+            </button>
+            <button onClick={() => startGame('pve')} className="mode-card">
+              <h3>{t.pve}</h3>
+            </button>
+            <button onClick={() => startGame('eve')} className="mode-card">
+              <h3>{t.eve}</h3>
+            </button>
+          </div>
+          <div style={{marginTop: '20px'}}>
+            <button className="btn-header" onClick={() => setShowGameInfo(true)}>INFO</button>
+          </div>
+          
+          {showGameInfo && (
+            <div className="modal-overlay" onClick={() => setShowGameInfo(false)}>
+              <div className="modal-card info-modal-content" onClick={(e) => e.stopPropagation()}>
+                 <h2>INFO / RULES</h2>
+                 <p>See Rules.tsx or Manual</p>
+                 <button onClick={() => setShowGameInfo(false)}>Close</button>
+              </div>
+            </div>
+          )}
+        </div>
+    );
+  }
+
+  if (screen === 'pve-difficulty') {
+      return (
+          <div className="game-container menu-screen">
+              <h2>Select Difficulty</h2>
+              {DIFFICULTIES.map(d => (
+                  <button key={d} onClick={() => setDifficulty(d)} className={difficulty === d ? 'active' : ''}>
+                      {getAIAvatar(d)} {getDifficultyLabel(d, language)}
+                  </button>
+              ))}
+              <button onClick={startPvE}>START PvE</button>
+              <button onClick={() => setScreen('menu')}>Back</button>
+          </div>
+      );
+  }
+
+  if (screen === 'eve-difficulty') {
+      return (
+          <div className="game-container menu-screen">
+              <h2>Select Difficulty (White)</h2>
+              {DIFFICULTIES.map(d => <button key={`w${d}`} onClick={() => setDifficultyWhite(d)}>{d}</button>)}
+              <h2>Select Difficulty (Black)</h2>
+              {DIFFICULTIES.map(d => <button key={`b${d}`} onClick={() => setDifficultyBlack(d)}>{d}</button>)}
+              <button onClick={startEvE}>START EvE</button>
+              <button onClick={() => setScreen('menu')}>Back</button>
+          </div>
+      );
+  }
+
+  if (screen === 'coinflip') {
+    return (
+      <div className="game-container">
+        <CoinFlip onComplete={handleCoinFlipComplete} />
+      </div>
+    );
+  }
+
+  const displayGame = isReplayMode ? getGameAtMove(replayMoveIndex) : game;
+
+  if (!displayGame || !displayGame.board) return <div>Loading...</div>;
+
+  return (
+    <div className="game-container game-screen">
+      {/* Header */}
+      <div className="game-top-bar">
+        <div className="header-center">
+            <span className="game-title-small">KING'S ASCENT</span>
+        </div>
+        <div className="header-right-buttons">
+            <button onClick={() => setScreen('menu')} className="btn-header">MENU</button>
+        </div>
+      </div>
+
+      {/* Main Area */}
+      <div className="game-main-area">
+        <div className="game-play-container">
+            {/* Left Panel (White) */}
+            <div className="ai-panel left-panel">
+                <div className="ai-speech-container">
+                    {whiteCommentary && <div className="ai-speech-bubble">{whiteCommentary}</div>}
+                </div>
+                <div className="ai-avatar">
+                    {game.mode === 'eve' ? getAIAvatar(difficultyWhite) : (game.playerRole === 'white' ? '👤' : getAIAvatar(difficulty))}
+                </div>
+                <div style={{color: '#fff', fontWeight: 'bold', marginBottom: '10px'}}>WHITE</div>
+                <div className="ability-controls">
+                    <button 
+                        className={`ability-btn ${game.queenMotivationUsed.white ? 'used' : ''}`}
+                        onClick={() => { if(game.currentPlayer === 'white' && (game.mode === 'pvp' || game.playerRole === 'white')) handleQueenAbility() }}
+                        disabled={game.queenMotivationUsed.white || game.currentPlayer !== 'white' || (game.mode === 'pve' && game.playerRole !== 'white')}
+                        title="Queen's Motivation: Swap places with an ally"
+                    >
+                        ♕ Motivation
+                    </button>
+                    <button 
+                        className={`ability-btn ${game.kingInvestitureUsed.white ? 'used' : ''}`}
+                        onClick={() => { 
+                             if(game.currentPlayer === 'white' && (game.mode === 'pvp' || game.playerRole === 'white')) {
+                                 // Simple logic: Trigger investiture on selected piece if valid?
+                                 // Or just a placeholder alert for now as it requires complex selection UI
+                                 if (game.selectedPiece && game.selectedPiece.level === 1 && game.selectedPiece.color === 'white') {
+                                     // activateKingInvestiture(game, game.selectedPiece.id)
+                                     // Need to update state
+                                     const newGame = activateKingInvestiture(game, game.selectedPiece.id);
+                                     if (newGame !== game) setGame(newGame);
+                                 }
+                             }
+                        }}
+                        disabled={game.kingInvestitureUsed.white || game.currentPlayer !== 'white' || (game.mode === 'pve' && game.playerRole !== 'white')}
+                        title="King's Investiture: Promote selected L1 piece (Skip turn)"
+                    >
+                        ♔ Investiture
+                    </button>
+                </div>
+            </div>
+
+            {/* Board Area */}
+            <div className="board-area">
+                <div className="board-top-section">
+                    {getThroneBar()}
+                </div>
+                
+                <div className="board-container">
+                    <div className="board">
+                        {(displayGame.isBoardFlipped ? [...displayGame.board].reverse() : displayGame.board).map((row, r) => 
+                            (displayGame.isBoardFlipped ? [...row].reverse() : row).map((sq, c) => {
+                                // Adjusted coordinates for click handler
+                                // If flipped, visual (r,c) needs to be mapped to logical board coords.
+                                // Actually, if we reverse the array, 'sq' is the correct square object from state.
+                                // So sq.position is the LOGICAL position.
+                                // But the visual index (r, c) is just grid position.
+                                
+                                const isSelectedSquare = game.selectedPiece && 
+                                    game.selectedPiece.position.row === sq.position.row && 
+                                    game.selectedPiece.position.col === sq.position.col;
+                                
+                                const isValid = game.validMoves.some(m => m.row === sq.position.row && m.col === sq.position.col);
+                                
+                                return (
+                                    <Square 
+                                        key={`${sq.position.row}-${sq.position.col}`}
+                                        position={sq.position}
+                                        piece={sq.piece}
+                                        // Light/Dark square logic:
+                                        // If flipped, the visual top-left is 7,7 (light). Standard top-left 0,0 is light.
+                                        // (r+c)%2 works for visual grid.
+                                        isLight={(r + c) % 2 === 0}
+                                        isSelected={!!isSelectedSquare}
+                                        isValidMove={isValid}
+                                        isThrone={isThroneSquare(sq.position)}
+                                        // Pass specific piece flags if needed (e.g., L2 badge)
+                                        // Check if piece is L2
+                                        // isL2={sq.piece?.level === 2}
+                                        onClick={() => handleSquareClick(sq.position.row, sq.position.col)}
+                                        lightColor={boardTheme.lightSquare}
+                                        darkColor={boardTheme.darkSquare}
+                                        selectedColor={boardTheme.selectedSquare}
+                                        selectedBorder={boardTheme.selectedBorder}
+                                        throneGlow={boardTheme.throneGlow}
+                                        throneBorder={boardTheme.throneBorder}
+                                    />
+                                );
+                            })
+                        )}
+                    </div>
+                </div>
+
+                <div className="board-bottom-section">
+                    {isReplayMode ? (
+                        <div className="replay-controls-below-board">
+                           <button onClick={handleReplayBack} className="replay-btn-small">⏪</button>
+                           <span className="replay-info">{Math.floor(replayMoveIndex/2)+1}</span>
+                           <button onClick={handleReplayPlay} className="replay-btn-small">
+                               {isReplaying ? '⏸' : '▶'}
+                           </button>
+                           <button onClick={handleReplayForward} className="replay-btn-small">⏩</button>
+                        </div>
+                    ) : (
+                        <div className="turn-badge-bottom">{getTurnIndicator()}</div>
+                    )}
+                </div>
+            </div>
+
+            {/* Right Panel (Black) */}
+            <div className="ai-panel right-panel">
+                <div className="ai-speech-container">
+                    {blackCommentary && <div className="ai-speech-bubble">{blackCommentary}</div>}
+                </div>
+                <div className="ai-avatar">
+                    {game.mode === 'eve' ? getAIAvatar(difficultyBlack) : (game.playerRole === 'black' ? '👤' : getAIAvatar(difficulty))}
+                </div>
+                <div style={{color: '#fff', fontWeight: 'bold', marginBottom: '10px'}}>BLACK</div>
+                <div className="ability-controls">
+                    <button 
+                        className={`ability-btn ${game.queenMotivationUsed.black ? 'used' : ''}`}
+                        onClick={() => { if(game.currentPlayer === 'black' && (game.mode === 'pvp' || game.playerRole === 'black')) handleQueenAbility() }}
+                        disabled={game.queenMotivationUsed.black || game.currentPlayer !== 'black' || (game.mode === 'pve' && game.playerRole !== 'black')}
+                    >
+                        ♕ Motivation
+                    </button>
+                    <button 
+                        className={`ability-btn ${game.kingInvestitureUsed.black ? 'used' : ''}`}
+                        onClick={() => { 
+                             if(game.currentPlayer === 'black' && (game.mode === 'pvp' || game.playerRole === 'black')) {
+                                 if (game.selectedPiece && game.selectedPiece.level === 1 && game.selectedPiece.color === 'black') {
+                                     const newGame = activateKingInvestiture(game, game.selectedPiece.id);
+                                     if (newGame !== game) setGame(newGame);
+                                 }
+                             }
+                        }}
+                        disabled={game.kingInvestitureUsed.black || game.currentPlayer !== 'black' || (game.mode === 'pve' && game.playerRole !== 'black')}
+                    >
+                        ♔ Investiture
+                    </button>
+                </div>
+            </div>
+        </div>
+      </div>
+
+      {/* Victory Overlay */}
+      {game.gameState !== 'playing' && !victoryOverlayClosed && (
+        <div className="modal-overlay victory-overlay">
+          <div className="modal-card victory-card">
+             <h2>{game.gameState === 'draw' ? 'Draw!' : (game.gameState === 'white-wins' ? 'White Wins!' : 'Black Wins!')}</h2>
+             <p>{game.winReason === 'regicide' ? 'Regicide!' : 'Ascension!'}</p>
+             <button onClick={restartGame} className="btn-primary">Play Again</button>
+             <button onClick={() => setVictoryOverlayClosed(true)} className="btn-secondary">Close</button>
+          </div>
+        </div>
+      )}
+
+      {/* Info Modal */}
+      {showGameInfo && (
+        <div className="modal-overlay" onClick={() => setShowGameInfo(false)}>
+           <div className="modal-card info-modal-content" onClick={e => e.stopPropagation()}>
+              <div className="info-header">
+                  <button onClick={() => setActiveTab('rules')} className={activeTab === 'rules' ? 'active' : ''}>Rules</button>
+                  <button onClick={() => setActiveTab('legend')} className={activeTab === 'legend' ? 'active' : ''}>Legend</button>
+              </div>
+              <div className="info-body">
+                  {activeTab === 'rules' ? (
+                      <div>
+                          <h3>Victory</h3>
+                          <p>1. Regicide: Capture the King.</p>
+                          <p>2. Ascension: Reach 4 Throne Points.</p>
+                          <h3>Throne Points (PT)</h3>
+                          <p>Control 3-4 center squares: +1 PT/turn.</p>
+                          <p>Control 0 center squares: -1 PT/turn.</p>
+                          <h3>L2 Evolution</h3>
+                          <p>Pieces evolve to Level 2 by capturing L2/Throne, surviving in Throne, or King's Investiture.</p>
+                      </div>
+                  ) : (
+                      <div>
+                          <h3>Piece Abilities</h3>
+                          <p>See manual for L2 abilities.</p>
+                      </div>
+                  )}
+              </div>
+              <button onClick={() => setShowGameInfo(false)} className="close-btn">Close</button>
+           </div>
+        </div>
+      )}
+
+      {/* Options Modal */}
+      {showOptions && (
+        <div className="modal-overlay" onClick={() => setShowOptions(false)}>
+           <div className="modal-card options-modal-content" onClick={e => e.stopPropagation()}>
+              <h3>Board Theme</h3>
+              <div className="theme-grid">
+                  {BOARD_THEMES.map(theme => (
+                      <button key={theme.id} onClick={() => setBoardTheme(theme)} className="theme-btn">
+                          {theme.name}
+                      </button>
+                  ))}
+              </div>
+              <button onClick={() => setShowOptions(false)} className="close-btn">Close</button>
+           </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
+
+export default Board;

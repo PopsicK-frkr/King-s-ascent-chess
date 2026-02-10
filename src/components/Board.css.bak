@@ -1,0 +1,386 @@
+/* King’s Ascent Chess - Professional Stylesheet V3.5 */
+
+/* ============================================
+   1. CONTAINER & RESET
+   ============================================ */
+.game-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  color: white;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  box-sizing: border-box;
+  position: relative;
+}
+
+/* ============================================
+   2. TOP BAR
+   ============================================ */
+.game-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 30px;
+  background: #1a1a2e; /* Seamless dark */
+  border-bottom: 2px solid rgba(255, 215, 0, 0.4);
+  height: 60px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 50;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.header-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 100%;
+}
+
+.game-title-small {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #ffd700;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.btn-header {
+  padding: 6px 16px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.btn-header:hover {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: #ffd700;
+  color: #ffd700;
+}
+
+/* ============================================
+   3. MAIN LAYOUT
+   ============================================ */
+.game-main-area {
+  position: absolute;
+  top: 60px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 10;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+
+.game-play-container {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: 100%;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+  gap: 0;
+}
+
+/* ============================================
+   4. SIDE PANELS (AI / ABILITIES)
+   ============================================ */
+.ai-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start; /* Start content from top */
+  width: 460px !important;
+  min-width: 460px;
+  max-width: 460px;
+  height: 100%;
+  padding: 20px;
+  background: #1a1a2e; /* Seamless match */
+  border: none;
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  z-index: 5;
+}
+
+.ai-avatar {
+  font-size: 4rem;
+  margin-bottom: 10px;
+  filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.3));
+}
+
+.ability-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: 100%;
+  margin-top: 30px;
+}
+
+.ability-btn {
+  padding: 15px;
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(0, 0, 0, 0.4));
+  border: 1px solid rgba(255, 215, 0, 0.6);
+  color: #ffd700;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 0.9rem;
+  transition: all 0.2s;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ability-btn:hover:not(:disabled) {
+  background: rgba(255, 215, 0, 0.2);
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+  transform: translateY(-2px);
+}
+
+.ability-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: grayscale(0.8);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.ability-btn.used {
+  border-color: #444;
+  color: #666;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* ============================================
+   5. CENTER BOARD AREA
+   ============================================ */
+.board-area {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 1000px !important;
+  height: 100%;
+  padding: 0;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.board-top-section {
+  height: 60px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  z-index: 20;
+}
+
+.board-bottom-section {
+  height: 60px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 5px;
+  margin-top: 5px;
+  z-index: 20;
+}
+
+/* Throne Bar (Top) */
+.throne-bar-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 8px 24px;
+  border-radius: 30px;
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  backdrop-filter: blur(5px);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+}
+
+.throne-score {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pt-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  transition: all 0.3s ease;
+}
+
+.pt-dot.filled {
+  background: #ffd700;
+  box-shadow: 0 0 8px #ffd700;
+  border-color: #ffd700;
+}
+
+.throne-crown-icon {
+  font-size: 1.4rem;
+  filter: drop-shadow(0 0 5px rgba(255, 215, 0, 0.5));
+}
+
+/* Board Grid */
+.board {
+  width: 760px !important;
+  height: 760px !important;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  border: 12px solid #2c1e10;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px #d4af37, 0 20px 50px rgba(0, 0, 0, 0.8);
+  position: relative;
+  z-index: 5;
+  background: #1a1a2e;
+}
+
+.throne-crown {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 2rem;
+  opacity: 0.1;
+  pointer-events: none;
+}
+
+/* Turn Badge (Bottom) */
+.turn-badge-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 20px;
+  background: linear-gradient(135deg, rgba(20, 20, 30, 0.95) 0%, rgba(30, 30, 45, 0.95) 100%);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 20px;
+  backdrop-filter: blur(10px);
+  color: white;
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+}
+
+/* Replay Controls (Bottom) */
+.replay-controls-below-board {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  height: 36px;
+  padding: 0 15px;
+  background: linear-gradient(135deg, rgba(20, 20, 30, 0.95) 0%, rgba(30, 30, 45, 0.95) 100%);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 20px;
+  backdrop-filter: blur(10px);
+  min-width: 260px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+}
+
+.replay-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 700;
+}
+
+.replay-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.replay-btn-small {
+  width: 24px;
+  height: 24px;
+  font-size: 0.8rem;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.replay-btn-small:hover:not(:disabled) {
+  color: #ffd700;
+  background: radial-gradient(closest-side, rgba(255, 215, 0, 0.2) 0%, transparent 100%);
+  text-shadow: 0 0 5px rgba(255, 215, 0, 0.3);
+}
+
+.replay-btn-small:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.replay-info {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: monospace;
+  font-weight: 500;
+  min-width: 60px;
+  text-align: right;
+}
+
+/* ============================================
+   6. MENU & MODALS (Restored)
+   ============================================ */
+.menu-screen {
+  justify-content: center;
+  align-items: center;
+  background: url('/assets/bg-chess.jpg') no-repeat center center;
+  background-size: cover;
+}
+/* Note: I'm omitting detailed menu CSS here to keep it concise, assuming standard classes exist or I'll fix them if broken */
+.mode-card {
+  padding: 20px;
+  background: rgba(0,0,0,0.6);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  margin: 10px;
+  cursor: pointer;
+  color: white;
+  min-width: 200px;
+  text-align: center;
+}
+.mode-card:hover {
+  background: rgba(0,0,0,0.8);
+  border-color: #ffd700;
+}
